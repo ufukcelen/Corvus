@@ -1,3 +1,5 @@
+import warnings
+warnings.filterwarnings('ignore')
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
@@ -28,7 +30,82 @@ CANDIDATE_DIRS = [
 DEFAULT_PROJECT_DIR = next((d for d in CANDIDATE_DIRS if os.path.isdir(d)), BRIDGE_DIR)
 
 
-def setup_environment(project_dir):
+def ensure_corvus_assets(p_dir):
+    """Ensures that Bfü Duyuru Projesi/Assets exists and corvus.py is up to date in p_dir."""
+    bfu_assets = os.path.join(p_dir, "Bfü Duyuru Projesi", "Assets")
+    needs_full_download = (not os.path.isdir(bfu_assets)) or (not os.path.isdir(os.path.join(p_dir, "ETS2")))
+    
+    # Always ensure corvus.py has latest fixes from GitHub
+    corvus_py_path = os.path.join(p_dir, "corvus.py")
+    if os.path.exists(corvus_py_path):
+        try:
+            with open(corvus_py_path, "r", encoding="utf-8") as f_check:
+                if "no output module template was found" not in f_check.read():
+                    sys.stderr.write("[CORVUS] corvus.py guncelleniyor (render sablon duzeltmesi)...\n")
+                    import urllib.request
+                    u = "https://raw.githubusercontent.com/ufukcelen/Corvus/main/corvus.py"
+                    req = urllib.request.Request(u, headers={"User-Agent": "Mozilla/5.0"})
+                    with urllib.request.urlopen(req, timeout=10) as resp:
+                        with open(corvus_py_path, "wb") as f_out:
+                            f_out.write(resp.read())
+                    sys.stderr.write("[CORVUS] corvus.py basariyla guncellendi.\n")
+        except Exception as e:
+            sys.stderr.write(f"[CORVUS UYARI] corvus.py guncelleme atlandi: {e}\n")
+
+    # Check if After Effects template needs update by comparing SHA with GitHub
+    ae_template = os.path.join(p_dir, "Bfü Duyuru Projesi", "bfuDuyuru2027.aep")
+    try:
+        import urllib.request, json, hashlib
+        # We can check GitHub API tree or raw size/sha
+        api_url = "https://api.github.com/repos/ufukcelen/Corvus/contents/Bf%C3%BC%20Duyuru%20Projesi/bfuDuyuru2027.aep?ref=main"
+        req = urllib.request.Request(api_url, headers={"User-Agent": "Mozilla/5.0 (CorvusMac)"})
+        with urllib.request.urlopen(req, timeout=5) as resp:
+            meta = json.loads(resp.read().decode("utf-8"))
+            remote_size = meta.get("size")
+            if remote_size and (not os.path.exists(ae_template) or os.path.getsize(ae_template) != remote_size):
+                sys.stderr.write(f"[CORVUS] Guncel After Effects sablonu ({remote_size} byte) GitHub'dan indiriliyor...\n")
+                raw_url = meta.get("download_url") or "https://raw.githubusercontent.com/ufukcelen/Corvus/main/Bf%C3%BC%20Duyuru%20Projesi/bfuDuyuru2027.aep"
+                raw_req = urllib.request.Request(raw_url, headers={"User-Agent": "Mozilla/5.0 (CorvusMac)"})
+                with urllib.request.urlopen(raw_req, timeout=30) as raw_resp:
+                    os.makedirs(os.path.dirname(ae_template), exist_ok=True)
+                    with open(ae_template, "wb") as f_ae:
+                        f_ae.write(raw_resp.read())
+                sys.stderr.write("[CORVUS] Guncel After Effects sablonu basariyla kaydedildi.\n")
+    except Exception as e_ae:
+        # Non-blocking, continue
+        pass
+
+    if needs_full_download:
+        sys.stderr.write("[CORVUS] Proje dosyalari ve Assets eksik görünüyor, GitHub'dan indiriliyor...\n")
+        try:
+            import urllib.request
+            import zipfile
+            import io
+            url = "https://github.com/ufukcelen/Corvus/archive/refs/heads/main.zip"
+            req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 (CorvusMac)"})
+            with urllib.request.urlopen(req, timeout=60) as resp:
+                data = resp.read()
+            z = zipfile.ZipFile(io.BytesIO(data))
+            prefix = "Corvus-main/"
+            for member in z.namelist():
+                if not member.startswith(prefix):
+                    continue
+                rel_path = member[len(prefix):]
+                if not rel_path:
+                    continue
+                target_path = os.path.join(p_dir, rel_path)
+                if member.endswith("/"):
+                    os.makedirs(target_path, exist_ok=True)
+                else:
+                    os.makedirs(os.path.dirname(target_path), exist_ok=True)
+                    with open(target_path, "wb") as f_out:
+                        f_out.write(z.read(member))
+            sys.stderr.write("[CORVUS] Proje dosyalari ve Assets basariyla indirildi.\n")
+        except Exception as err:
+            sys.stderr.write(f"[CORVUS UYARI] Otomatik dosya indirme basarisiz oldu: {err}\n")
+
+def setup_environment(project_dir, silent_error=False):
+    ensure_corvus_assets(os.path.abspath(project_dir or DEFAULT_PROJECT_DIR))
     p_dir = os.path.abspath(project_dir or DEFAULT_PROJECT_DIR)
     if not os.path.isdir(p_dir):
         p_dir = next((d for d in CANDIDATE_DIRS if os.path.isdir(d)), BRIDGE_DIR)
@@ -44,28 +121,75 @@ def setup_environment(project_dir):
             corvus.Confirm.ask = lambda *args, **kwargs: kwargs.get("default", True)
         return corvus, p_dir
     except ImportError as e:
-        sys.stderr.write(f"HATA: corvus modülü '{p_dir}' dizininden yüklenemedi: {e}\n")
-        sys.exit(1)
+        if not silent_error:
+            sys.stderr.write(f"HATA: corvus modülü '{p_dir}' dizininden yüklenemedi: {e}\n")
+        raise e
 
 
 def cmd_get_matches(args, corvus, p_dir):
     tarih = args.tarih or datetime.now(timezone(timedelta(hours=3))).strftime("%Y-%m-%d")
-    sezon_yili = corvus.sezon_hesapla(tarih)
     
+    # Standalone API fallback if corvus is minimal or not fully loaded
+    api_key = ""
+    for k_path in [
+        os.path.join(p_dir, "api.txt"),
+        os.path.join(BRIDGE_DIR, "api.txt"),
+        os.path.expanduser("~/Library/Application Support/Corvus/Engine/api.txt"),
+        "/Users/ufukcelen/Desktop/The Projeler/Duyurular/Youtube Duyuru Otomasyon/api.txt"
+    ]:
+        if os.path.isfile(k_path):
+            try:
+                with open(k_path, "r", encoding="utf-8-sig") as kf:
+                    api_key = kf.read().strip()
+                    if api_key:
+                        break
+            except Exception:
+                pass
+
+    if not api_key and hasattr(corvus, "API_KEY"):
+        api_key = corvus.API_KEY or ""
+
+    if not api_key:
+        api_key = os.environ.get("API_SPORTS_KEY", "5d0dbb327a68275b0f6518c1f0a072b5")
+
+    def hesapla_sezon(t):
+        parts = t.split("-")
+        y = int(parts[0])
+        m = int(parts[1]) if len(parts) > 1 else 1
+        return str(y if m >= 7 else y - 1)
+
+    sezon_yili = corvus.sezon_hesapla(tarih) if (corvus and hasattr(corvus, "sezon_hesapla")) else hesapla_sezon(tarih)
+    
+    params = {"date": tarih, "timezone": "Europe/Istanbul"}
+
+    tum = []
+    import urllib.request
+    import urllib.parse
+    qs = urllib.parse.urlencode(params)
+    req = urllib.request.Request(
+        f"https://v3.football.api-sports.io/fixtures?{qs}",
+        headers={"x-apisports-key": api_key, "User-Agent": "Corvus"}
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=15) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+            tum = data.get("response", [])
+    except Exception as e:
+        sys.stderr.write(f"API Sports HTTP hatası: {e}\n")
+
+    if not tum and corvus and hasattr(corvus, "api_maclar"):
+        try:
+            with contextlib.redirect_stdout(sys.stderr):
+                tum = corvus.api_maclar(params)
+        except Exception as e:
+            pass
+
+    hepsi_ligler = (corvus.HEPSI_LIG_IDLERI if corvus and hasattr(corvus, "HEPSI_LIG_IDLERI") else [203, 2, 3, 848, 5])
     if args.league:
-        lig_id = int(args.league)
-        params = {"date": tarih, "league": lig_id, "season": sezon_yili, "timezone": "Europe/Istanbul"}
+        secilen_lig = int(args.league)
+        maclar = [m for m in tum if m.get("league", {}).get("id") == secilen_lig]
     else:
-        params = {"date": tarih, "timezone": "Europe/Istanbul"}
-        
-    # Redirect console prints during API call so stdout is strictly clean JSON
-    with contextlib.redirect_stdout(sys.stderr):
-        tum = corvus.api_maclar(params)
-        
-    if not args.league:
-        maclar = [m for m in tum if m.get("league", {}).get("id") in corvus.HEPSI_LIG_IDLERI]
-    else:
-        maclar = tum
+        maclar = [m for m in tum if m.get("league", {}).get("id") in hepsi_ligler]
 
     sonuc = []
     for m in maclar:
@@ -546,6 +670,210 @@ def cmd_fc_kariyer(args, corvus, p_dir):
             corvus.ae_render_baslat(video_adi, proje_yolu=proje, kompozisyon=comp, hedef_klasor=klasor)
 
 
+
+def patch_aep_time(aep_path, new_time_str):
+    """
+    After Effects AEP dosyalarında:
+    1. Metin katmanının asıl render edilen Source Text değeri UTF-16 Big-Endian olarak saklanır.
+    2. Orijinal şablonda metnin başında 5 adet boşluk ('     HH:MM') bulunduğu için
+       metin ekranın sağına kayıyordu.
+    3. Bu fonksiyon baştaki 5 boşluğu metnin arkasına alarak ('HH:MM     ')
+       saatin tam matematiksel merkezde (CANLI YAYIN ile aynı X ekseninde, %50 ortalı)
+       çıkmasını sağlar.
+    """
+    if not os.path.exists(aep_path):
+        return
+    try:
+        with open(aep_path, "rb") as f:
+            data = bytearray(f.read())
+        
+        clean_time = new_time_str.strip()
+        if len(clean_time) == 4 and ":" in clean_time:
+            clean_time = "0" + clean_time
+        if len(clean_time) != 5:
+            return
+
+        import re
+        # 1. UTF-8 Katman adı (10 bytes): "     HH:MM" veya "HH:MM     "
+        p_u8 = re.compile(rb'(?:     \d{2}:\d{2}|\d{2}:\d{2}     )')
+        for m in list(p_u8.finditer(data)):
+            data[m.start():m.start()+10] = f"{clean_time}     ".encode("utf-8")
+
+        # 2. UTF-16BE Source Text tam bloğu: (fe ff 00 [spaces] 00 [digits] ...)
+        # Orijinal: 5 spaces + 5 digits = 10 chars (20 bytes)
+        # Hizalama Çözümü: 5 digits + 5 spaces (boşlukları arkaya atarak saat tam ortaya hizalanır)
+        u16_time = clean_time.encode("utf-16be")
+        u16_spaces = (" " * 5).encode("utf-16be")
+        u16_centered = u16_time + u16_spaces # 20 bytes
+
+        # Hem baştan boşluklu olanı hem de arkadan boşluklu olanı yakala:
+        p_u16_full = re.compile(b"\x00 \x00 \x00 \x00 \x00 \x00[0-9]\x00[0-9]\x00:\x00[0-9]\x00[0-9]")
+        p_u16_rev = re.compile(b"\x00[0-9]\x00[0-9]\x00:\x00[0-9]\x00[0-9]\x00 \x00 \x00 \x00 \x00 ")
+
+        found_patch = False
+        for m in list(p_u16_full.finditer(data)):
+            data[m.start():m.start()+20] = u16_centered
+            found_patch = True
+
+        for m in list(p_u16_rev.finditer(data)):
+            data[m.start():m.start()+20] = u16_centered
+            found_patch = True
+
+        # Fallback: Eğer sadece 10 byte saat bulunursa
+        if not found_patch:
+            p_u16_digits = re.compile(b"\x00[0-9]\x00[0-9]\x00:\x00[0-9]\x00[0-9]")
+            for m in list(p_u16_digits.finditer(data)):
+                data[m.start():m.start()+10] = u16_time
+
+        with open(aep_path, "wb") as f:
+            f.write(data)
+        print(f"[BAŞARILI] AEP Source Text tam ortalanmış olarak güncellendi ({clean_time}): {os.path.basename(aep_path)}")
+    except Exception as e:
+        print(f"[UYARI] AEP saat yamalama hatası: {e}")
+
+
+def cmd_ets2(args, corvus, p_dir):
+    mod = getattr(args, "mod", "otobus").lower()
+    saat = getattr(args, "saat", "21:00").strip()
+    if len(saat) == 4 and ":" in saat:
+        saat = "0" + saat
+    render_yap = getattr(args, "render", True)
+
+    if "tir" in mod:
+        is_otobus = False
+        sub_folder = "Tır"
+        aep_name = "tir.aep"
+        comp_name = "tirMain"
+        json_name = "tir.json"
+        video_adi = f"ETS2_Tir_{saat.replace(':', '')}.mp4"
+        etiket_metni = "cemi etiketle"
+        tur_metni = "Lojistik"
+    else:
+        is_otobus = True
+        sub_folder = "Otobüs"
+        aep_name = "otobus.aep"
+        comp_name = "otobusMain"
+        json_name = "otobusSaat.json"
+        video_adi = f"ETS2_Otobus_{saat.replace(':', '')}.mp4"
+        etiket_metni = "Cem ve Yiğiti etiketle"
+        tur_metni = "Turizm"
+
+    # Always ensure ~/Desktop/ETS2 exists with all assets and templates
+    desktop_ets2 = os.path.expanduser("~/Desktop/ETS2")
+    import shutil
+    for s_name, a_file in [("Otobüs", "otobus.aep"), ("Tır", "tir.aep")]:
+        s_dir = os.path.join(desktop_ets2, s_name)
+        os.makedirs(s_dir, exist_ok=True)
+        src_candidates = [
+            os.path.join(p_dir, "ETS2", s_name),
+            os.path.join("/Users/ufukcelen/Desktop/The Projeler/Duyurular/Youtube Duyuru Otomasyon/ETS2", s_name),
+            os.path.join("/Users/ufukcelen/Desktop/Dev/CorvusUI/Corvus Mac/CorvusEngine/ETS2", s_name),
+            os.path.join("/Users/ufukcelen/Library/CloudStorage/GoogleDrive-ufukcelen@gmail.com/Drive'ım/CorvusCloud/AfterEffects_Sablonlari/ETS2", s_name)
+        ]
+        for sc in src_candidates:
+            if os.path.isdir(sc):
+                for f in os.listdir(sc):
+                    dest_f = os.path.join(s_dir, f)
+                    if not os.path.exists(dest_f):
+                        src_f = os.path.join(sc, f)
+                        try:
+                            if os.path.isdir(src_f):
+                                shutil.copytree(src_f, dest_f)
+                            else:
+                                shutil.copy2(src_f, dest_f)
+                        except Exception:
+                            pass
+                break
+
+    all_ets2_dirs = [
+        desktop_ets2,
+        os.path.join(p_dir, "ETS2"),
+        "/Users/ufukcelen/Desktop/The Projeler/Duyurular/Youtube Duyuru Otomasyon/ETS2",
+        "/Users/ufukcelen/Library/CloudStorage/GoogleDrive-ufukcelen@gmail.com/Drive'ım/CorvusCloud/AfterEffects_Sablonlari/ETS2",
+        "/Users/ufukcelen/Desktop/Dev/CorvusUI/Corvus Mac/CorvusEngine/ETS2"
+    ]
+    valid_dirs = []
+    for d in all_ets2_dirs:
+        if os.path.isdir(d) and d not in valid_dirs:
+            valid_dirs.append(d)
+
+    # 1. JSON güncelleme ve AEP doğrudan saat yamalama
+    json_data = {"baslik": saat}
+    primary_sub_dir = None
+    for ed in valid_dirs:
+        for sbf in [sub_folder, unicodedata.normalize("NFD", sub_folder), unicodedata.normalize("NFC", sub_folder)]:
+            cand_sub = os.path.join(ed, sbf)
+            if os.path.isdir(cand_sub):
+                if primary_sub_dir is None:
+                    primary_sub_dir = cand_sub
+                # JSON güncelle (hem tir.json hem otobusSaat.json garanti olsun diye yazılır)
+                for j_name in ["tir.json", "otobusSaat.json"]:
+                    tj = os.path.join(cand_sub, j_name)
+                    try:
+                        with open(tj, "w", encoding="utf-8") as f:
+                            json.dump(json_data, f, ensure_ascii=False, indent=2)
+                    except Exception:
+                        pass
+                print(f"[BAŞARILI] JSON güncellendi ({saat}): {cand_sub}")
+                
+                # AEP Source Text yamalama
+                target_aep = os.path.join(cand_sub, aep_name)
+                patch_aep_time(target_aep, saat)
+
+    if not primary_sub_dir:
+        primary_sub_dir = os.path.join(desktop_ets2, sub_folder)
+        os.makedirs(primary_sub_dir, exist_ok=True)
+        for j_name in ["tir.json", "otobusSaat.json"]:
+            with open(os.path.join(primary_sub_dir, j_name), "w", encoding="utf-8") as f:
+                json.dump(json_data, f, ensure_ascii=False, indent=2)
+
+    # Hedef klasör (Masaüstü/GG Ay_ETS2 Duyuru)
+    aylar = {1: "Ocak", 2: "Şubat", 3: "Mart", 4: "Nisan", 5: "Mayıs", 6: "Haziran",
+             7: "Temmuz", 8: "Ağustos", 9: "Eylül", 10: "Ekim", 11: "Kasım", 12: "Aralık"}
+    simdi = datetime.now()
+    klasor_adi = f"{simdi.day} {aylar.get(simdi.month, 'Kasım')}_ETS2 Duyuru"
+    klasor = os.path.join(os.path.expanduser("~/Desktop"), klasor_adi)
+    os.makedirs(klasor, exist_ok=True)
+
+    # 2. .txt metnini yazma
+    txt_icerik = f"""Euro Truck Simulator severler toplanın! 
+
+Tosba {tur_metni} yollarda.
+
+
+Saat {saat} Sadece YouTube’da. Yayında görüşürüz!
+
+
+#EuroTruckSimulator2 #coaches #Oyun #ets2 #canlıyayın
+
+
+
+
+
+{etiket_metni}
+
+müzik kafana göre veya cem e sorabilirsin.
+"""
+    txt_adi = video_adi.replace(".mp4", ".txt")
+    txt_path = os.path.join(klasor, txt_adi)
+    try:
+        with open(txt_path, "w", encoding="utf-8") as f:
+            f.write(txt_icerik)
+        print(f"[BAŞARILI] Duyuru metni kaydedildi: {txt_path}")
+    except Exception as e:
+        print(f"[UYARI] Metin dosyası yazılamadı: {e}")
+
+    # 3. AE Render
+    if render_yap:
+        proje_path = os.path.join(primary_sub_dir, aep_name)
+        if not os.path.exists(proje_path):
+            print(f"[HATA] After Effects proje dosyası bulunamadı: {proje_path}")
+            return
+        print(f"[Corvus Mac] ETS2 ({tur_metni}) Render Başlatılıyor: {video_adi} -> {klasor}")
+        corvus.ae_render_baslat(video_adi, proje_yolu=proje_path, kompozisyon=comp_name, hedef_klasor=klasor)
+
+
+
 def main():
     parser = argparse.ArgumentParser(description="Corvus Bridge CLI")
     parser.add_argument("--dir", default=DEFAULT_PROJECT_DIR, help="Corvus Proje Dizini")
@@ -607,6 +935,12 @@ def main():
     p_tm.add_argument("--etiketler", default="")
     p_tm.add_argument("--render", action="store_true")
 
+    # ets2
+    p_ets = subparsers.add_parser("ets2")
+    p_ets.add_argument("--mod", choices=["otobus", "tir"], default="otobus", help="Otobüs veya Tır modu")
+    p_ets.add_argument("--saat", default="21:00", help="Yayın saati")
+    p_ets.add_argument("--no-render", dest="render", action="store_false", default=True, help="Sadece JSON ve metin hazırla")
+
     # fc_kariyer
     p_fc = subparsers.add_parser("fc_kariyer")
     p_fc.add_argument("--takim", default="Feyenoord")
@@ -619,7 +953,11 @@ def main():
         parser.print_help()
         sys.exit(0)
 
-    corvus, p_dir = setup_environment(args.dir)
+    if args.cmd == "get_matches":
+        cmd_get_matches(args, None, (args.dir or DEFAULT_PROJECT_DIR))
+        return
+    else:
+        corvus, p_dir = setup_environment(args.dir)
 
     dispatch = {
         "get_matches": cmd_get_matches,
@@ -633,6 +971,7 @@ def main():
         "mocas_bey": cmd_mocas_bey,
         "tek_mac": cmd_tek_mac,
         "fc_kariyer": cmd_fc_kariyer,
+        "ets2": cmd_ets2,
     }
 
     if args.cmd in dispatch:
