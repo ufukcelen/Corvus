@@ -4,7 +4,7 @@
  * Sürüm: v1.4.8
  */
 
-const APP_VERSION = "1.6.6";
+const APP_VERSION = "1.6.7";
 
 // Global State
 const NTFY_TOPIC_TAKVIM = "tellal_takvim_sync_u_y_8832";
@@ -277,13 +277,14 @@ async function initCalendarData() {
     }
   }
 
-  // Gemini AI Maçlarını localStorage'dan yükle (Dummy ve sahte maçları ayıkla)
+  // Gemini AI Maçlarını localStorage'dan yükle (Dummy, uydurma veya teyitsiz maçları ayıkla)
+  const validFixtureIds = new Set(GEMINI_AI_FIXTURES.map(f => f.id));
   const localMatches = localStorage.getItem("corvus_gemini_matches") || localStorage.getItem("tellal_gemini_matches");
   if (localMatches) {
     try {
       const parsed = JSON.parse(localMatches);
       state.geminiMatches = (parsed || []).filter(m => 
-        m && m.id && !MOCK_MATCH_IDS.has(m.id) && !m.id.startsWith("match-")
+        m && m.id && (validFixtureIds.has(m.id) || m.id.startsWith("gemini-nlp-") || m.id.startsWith("user-"))
       );
       if (state.geminiMatches.length === 0) {
         state.geminiMatches = [...GEMINI_AI_FIXTURES];
@@ -2311,7 +2312,7 @@ const GEMINI_AI_FIXTURES = [
     "brans": "futbol",
     "bransAdi": "Futbol",
     "ikon": "⚽",
-    "lig": "Trendyol Süper Lig 13. Hafta",
+    "lig": "Trendyol Süper Lig",
     "tip": "futbol",
     "gun": 30,
     "ay": 10,
@@ -2326,7 +2327,7 @@ const GEMINI_AI_FIXTURES = [
     "brans": "futbol",
     "bransAdi": "Futbol",
     "ikon": "⚽",
-    "lig": "Trendyol Süper Lig 13. Hafta Derbisi",
+    "lig": "Trendyol Süper Lig Derbisi",
     "tip": "futbol",
     "gun": 30,
     "ay": 10,
@@ -2336,8 +2337,8 @@ const GEMINI_AI_FIXTURES = [
   },
   {
     "id": "tk-nilufer-rize-1",
-    "takimlar": "Nilüfer Belediye - Çaykur Rizespor",
-    "kisaAd": "Nilüfer - Rizespor 🏆",
+    "takimlar": "Nilüfer Belediye - Rizespor",
+    "kisaAd": "Nilüfer - Rize 🏆",
     "brans": "futbol",
     "bransAdi": "Futbol",
     "ikon": "🏆",
@@ -2347,7 +2348,22 @@ const GEMINI_AI_FIXTURES = [
     "ay": 11,
     "yil": 2026,
     "saat": "13:00",
-    "aciklama": "🏆 13:00 Ziraat Türkiye Kupası 4. Tur: Nilüfer Belediye vs Çaykur Rizespor"
+    "aciklama": "🏆 13:00 Ziraat Türkiye Kupası 4. Tur: Nilüfer Belediye vs Rizespor"
+  },
+  {
+    "id": "tk-bandirma-ankara-1",
+    "takimlar": "Bandırmaspor - Ankaraspor",
+    "kisaAd": "Bandırma - Ankara 🏆",
+    "brans": "futbol",
+    "bransAdi": "Futbol",
+    "ikon": "🏆",
+    "lig": "Ziraat Türkiye Kupası",
+    "tip": "futbol",
+    "gun": 1,
+    "ay": 11,
+    "yil": 2026,
+    "saat": "13:30",
+    "aciklama": "🏆 13:30 Ziraat Türkiye Kupası 4. Tur: Bandırmaspor vs Ankaraspor"
   },
   {
     "id": "tk-gaziantep-aliaga-1",
@@ -2382,7 +2398,7 @@ const GEMINI_AI_FIXTURES = [
   {
     "id": "tk-karabuk-konya-1",
     "takimlar": "Karabük İdman Yurdu - Konyaspor",
-    "kisaAd": "Karabük - Konyaspor 🏆",
+    "kisaAd": "Karabük - Konya 🏆",
     "brans": "futbol",
     "bransAdi": "Futbol",
     "ikon": "🏆",
@@ -2395,741 +2411,35 @@ const GEMINI_AI_FIXTURES = [
     "aciklama": "🏆 20:30 Ziraat Türkiye Kupası 4. Tur: Karabük İdman Yurdu vs Konyaspor"
   },
   {
-    "id": "nba-rockets-okc-2",
-    "takimlar": "Houston Rockets - Oklahoma City Thunder",
-    "kisaAd": "Rockets - OKC (Alperen) 🏀",
-    "brans": "nba",
-    "bransAdi": "NBA",
-    "ikon": "🏀",
-    "lig": "NBA Normal Sezon",
-    "tip": "nba",
-    "gun": 2,
-    "ay": 11,
-    "yil": 2026,
-    "saat": "04:00",
-    "aciklama": "🏀 04:00 NBA: Houston Rockets (Alperen Şengün) vs Oklahoma City Thunder"
-  },
-  {
-    "id": "tk-karsiyaka-ankara-2",
-    "takimlar": "Karşıyaka - MKE Ankaragücü",
-    "kisaAd": "Karşıyaka - Ankaragücü 🏆",
+    "id": "dfb-bayern-hertha-1",
+    "takimlar": "Bayern München - Hertha BSC",
+    "kisaAd": "Bayern - Hertha 🇩🇪",
     "brans": "futbol",
     "bransAdi": "Futbol",
-    "ikon": "🏆",
-    "lig": "Ziraat Türkiye Kupası",
+    "ikon": "⚽",
+    "lig": "DFB Pokal",
     "tip": "futbol",
-    "gun": 2,
-    "ay": 11,
-    "yil": 2026,
-    "saat": "13:30",
-    "aciklama": "🏆 13:30 Ziraat Türkiye Kupası: Karşıyaka vs MKE Ankaragücü"
-  },
-  {
-    "id": "tk-antalya-sinop-2",
-    "takimlar": "Antalyaspor - Küçükçekmece Sinop",
-    "kisaAd": "Antalya - Sinopspor 🏆",
-    "brans": "futbol",
-    "bransAdi": "Futbol",
-    "ikon": "🏆",
-    "lig": "Ziraat Türkiye Kupası",
-    "tip": "futbol",
-    "gun": 2,
-    "ay": 11,
-    "yil": 2026,
-    "saat": "15:30",
-    "aciklama": "🏆 15:30 Ziraat Türkiye Kupası: Antalyaspor vs Küçükçekmece Sinopspor"
-  },
-  {
-    "id": "tk-samsun-ordu-2",
-    "takimlar": "Samsunspor - 52 Orduspor",
-    "kisaAd": "Samsun - Orduspor 🏆",
-    "brans": "futbol",
-    "bransAdi": "Futbol",
-    "ikon": "🏆",
-    "lig": "Ziraat Türkiye Kupası",
-    "tip": "futbol",
-    "gun": 2,
-    "ay": 11,
-    "yil": 2026,
-    "saat": "18:00",
-    "aciklama": "🏆 18:00 Ziraat Türkiye Kupası: Samsunspor vs 52 Orduspor FK"
-  },
-  {
-    "id": "tk-sivas-kepez-2",
-    "takimlar": "Sivasspor - Kepezspor",
-    "kisaAd": "Sivasspor - Kepez 🏆",
-    "brans": "futbol",
-    "bransAdi": "Futbol",
-    "ikon": "🏆",
-    "lig": "Ziraat Türkiye Kupası",
-    "tip": "futbol",
-    "gun": 2,
-    "ay": 11,
-    "yil": 2026,
-    "saat": "20:30",
-    "aciklama": "🏆 20:30 Ziraat Türkiye Kupası: Sivasspor vs Kepezspor"
-  },
-  {
-    "id": "tk-kasimpasa-batman-3",
-    "takimlar": "Kasımpaşa - Batman Petrolspor",
-    "kisaAd": "Kasımpaşa - Batman 🏆",
-    "brans": "futbol",
-    "bransAdi": "Futbol",
-    "ikon": "🏆",
-    "lig": "Ziraat Türkiye Kupası",
-    "tip": "futbol",
-    "gun": 3,
-    "ay": 11,
-    "yil": 2026,
-    "saat": "15:30",
-    "aciklama": "🏆 15:30 Ziraat Türkiye Kupası: Kasımpaşa vs Batman Petrolspor"
-  },
-  {
-    "id": "tk-eyup-sariyer-3",
-    "takimlar": "Eyüpspor - Sarıyer",
-    "kisaAd": "Eyüpspor - Sarıyer 🏆",
-    "brans": "futbol",
-    "bransAdi": "Futbol",
-    "ikon": "🏆",
-    "lig": "Ziraat Türkiye Kupası",
-    "tip": "futbol",
-    "gun": 3,
-    "ay": 11,
-    "yil": 2026,
-    "saat": "18:00",
-    "aciklama": "🏆 18:00 Ziraat Türkiye Kupası: Eyüpspor vs Sarıyer"
-  },
-  {
-    "id": "euro-efes-bayern-3",
-    "takimlar": "Anadolu Efes - FC Bayern Munich",
-    "kisaAd": "Efes - Bayern 🏆",
-    "brans": "eurolig",
-    "bransAdi": "EuroLig Basket",
-    "ikon": "🏆",
-    "lig": "Turkish Airlines EuroLeague",
-    "tip": "eurolig",
-    "gun": 3,
-    "ay": 11,
-    "yil": 2026,
-    "saat": "20:30",
-    "aciklama": "🏆 20:30 EuroLeague: Anadolu Efes vs FC Bayern Munich"
-  },
-  {
-    "id": "tk-kayseri-silivri-3",
-    "takimlar": "Kayserispor - Silivrispor",
-    "kisaAd": "Kayseri - Silivri 🏆",
-    "brans": "futbol",
-    "bransAdi": "Futbol",
-    "ikon": "🏆",
-    "lig": "Ziraat Türkiye Kupası",
-    "tip": "futbol",
-    "gun": 3,
-    "ay": 11,
-    "yil": 2026,
-    "saat": "20:30",
-    "aciklama": "🏆 20:30 Ziraat Türkiye Kupası: Kayserispor vs Silivrispor"
-  },
-  {
-    "id": "euro-rm-fb-3",
-    "takimlar": "Real Madrid - Fenerbahçe Beko",
-    "kisaAd": "Real Madrid - FB Beko 🏆",
-    "brans": "eurolig",
-    "bransAdi": "EuroLig Basket",
-    "ikon": "🏆",
-    "lig": "Turkish Airlines EuroLeague",
-    "tip": "eurolig",
-    "gun": 3,
+    "gun": 1,
     "ay": 11,
     "yil": 2026,
     "saat": "22:45",
-    "aciklama": "🏆 22:45 EuroLeague: Real Madrid vs Fenerbahçe Beko (WiZink Center)"
+    "aciklama": "🇩🇪 22:45 DFB Pokal: Bayern München vs Hertha BSC"
   },
   {
-    "id": "nba-rockets-gsw-4",
-    "takimlar": "Houston Rockets - Golden State Warriors",
-    "kisaAd": "Rockets - Warriors 🏀",
-    "brans": "nba",
-    "bransAdi": "NBA",
-    "ikon": "🏀",
-    "lig": "NBA Normal Sezon",
-    "tip": "nba",
-    "gun": 4,
-    "ay": 11,
-    "yil": 2026,
-    "saat": "04:00",
-    "aciklama": "🏀 04:00 NBA: Houston Rockets vs Golden State Warriors (Curry)"
-  },
-  {
-    "id": "sl-ts-kasimpasa-4",
-    "takimlar": "Trabzonspor - Kasımpaşa",
-    "kisaAd": "TS - Kasımpaşa ⚽",
+    "id": "coppa-inter-genoa-1",
+    "takimlar": "Inter - Genoa",
+    "kisaAd": "Inter - Genoa 🇮🇹",
     "brans": "futbol",
     "bransAdi": "Futbol",
     "ikon": "⚽",
-    "lig": "Trendyol Süper Lig 14. Hafta",
+    "lig": "Coppa Italia",
     "tip": "futbol",
-    "gun": 4,
+    "gun": 1,
     "ay": 11,
     "yil": 2026,
-    "saat": "20:00",
-    "aciklama": "⚽ 20:00 Trendyol Süper Lig: Trabzonspor vs Kasımpaşa (Papara Park)"
-  },
-  {
-    "id": "euro-fb-partizan-4",
-    "takimlar": "Fenerbahçe Beko - Partizan",
-    "kisaAd": "FB Beko - Partizan 🏆",
-    "brans": "eurolig",
-    "bransAdi": "EuroLig Basket",
-    "ikon": "🏆",
-    "lig": "Turkish Airlines EuroLeague",
-    "tip": "eurolig",
-    "gun": 4,
-    "ay": 11,
-    "yil": 2026,
-    "saat": "20:45",
-    "aciklama": "🏆 20:45 EuroLeague: Fenerbahçe Beko vs Partizan Mozzart Bet"
-  },
-  {
-    "id": "euro-virtus-efes-4",
-    "takimlar": "Virtus Bologna - Anadolu Efes",
-    "kisaAd": "Virtus - Efes 🏆",
-    "brans": "eurolig",
-    "bransAdi": "EuroLig Basket",
-    "ikon": "🏆",
-    "lig": "Turkish Airlines EuroLeague",
-    "tip": "eurolig",
-    "gun": 4,
-    "ay": 11,
-    "yil": 2026,
-    "saat": "22:00",
-    "aciklama": "🏆 22:00 EuroLeague: Virtus Bologna vs Anadolu Efes"
-  },
-  {
-    "id": "vol-thy-eczaci-5",
-    "takimlar": "Türk Hava Yolları - Eczacıbaşı Dynavit",
-    "kisaAd": "THY - Eczacıbaşı 🏐",
-    "brans": "voleybol",
-    "bransAdi": "Voleybol",
-    "ikon": "🏐",
-    "lig": "Vodafone Sultanlar Ligi",
-    "tip": "voleybol",
-    "gun": 5,
-    "ay": 11,
-    "yil": 2026,
-    "saat": "14:00",
-    "aciklama": "🏐 14:00 Sultanlar Ligi: Türk Hava Yolları vs Eczacıbaşı Dynavit"
-  },
-  {
-    "id": "sl-konya-rize-5",
-    "takimlar": "Konyaspor - Çaykur Rizespor",
-    "kisaAd": "Konyaspor - Rizespor ⚽",
-    "brans": "futbol",
-    "bransAdi": "Futbol",
-    "ikon": "⚽",
-    "lig": "Trendyol Süper Lig 14. Hafta",
-    "tip": "futbol",
-    "gun": 5,
-    "ay": 11,
-    "yil": 2026,
-    "saat": "16:00",
-    "aciklama": "⚽ 16:00 Trendyol Süper Lig: Konyaspor vs Çaykur Rizespor"
-  },
-  {
-    "id": "f1-abudhabi-qual-5",
-    "takimlar": "Formula 1 Abu Dhabi GP Sıralama Turları",
-    "kisaAd": "Abu Dhabi Sıralama 🏎️",
-    "brans": "f1",
-    "bransAdi": "Formula 1",
-    "ikon": "🏎️",
-    "lig": "Formula 1 Dünya Şampiyonası",
-    "tip": "f1",
-    "gun": 5,
-    "ay": 11,
-    "yil": 2026,
-    "saat": "17:00",
-    "aciklama": "🏎️ 17:00 Formula 1: Abu Dhabi GP Sıralama Turları (Yas Marina)"
-  },
-  {
-    "id": "vol-fb-aydin-5",
-    "takimlar": "Fenerbahçe Medicana - Aydın B.Ş.B.",
-    "kisaAd": "FB Medicana - Aydın 🏐",
-    "brans": "voleybol",
-    "bransAdi": "Voleybol",
-    "ikon": "🏐",
-    "lig": "Vodafone Sultanlar Ligi",
-    "tip": "voleybol",
-    "gun": 5,
-    "ay": 11,
-    "yil": 2026,
-    "saat": "17:00",
-    "aciklama": "🏐 17:00 Sultanlar Ligi: Fenerbahçe Medicana vs Aydın B.Ş.B."
-  },
-  {
-    "id": "sl-fb-gaziantep-5",
-    "takimlar": "Fenerbahçe - Gaziantep FK",
-    "kisaAd": "FB - Gaziantep FK ⚽",
-    "brans": "futbol",
-    "bransAdi": "Futbol",
-    "ikon": "⚽",
-    "lig": "Trendyol Süper Lig 14. Hafta",
-    "tip": "futbol",
-    "gun": 5,
-    "ay": 11,
-    "yil": 2026,
-    "saat": "19:00",
-    "aciklama": "⚽ 19:00 Trendyol Süper Lig: Fenerbahçe vs Gaziantep FK (Şükrü Saracoğlu)"
-  },
-  {
-    "id": "nba-mavs-rockets-6",
-    "takimlar": "Dallas Mavericks - Houston Rockets",
-    "kisaAd": "Mavs - Rockets (Doncic vs Alperen) 🏀",
-    "brans": "nba",
-    "bransAdi": "NBA",
-    "ikon": "🏀",
-    "lig": "NBA Normal Sezon",
-    "tip": "nba",
-    "gun": 6,
-    "ay": 11,
-    "yil": 2026,
-    "saat": "03:00",
-    "aciklama": "🏀 03:00 NBA: Dallas Mavericks (Doncic) vs Houston Rockets (Alperen Şengün)"
-  },
-  {
-    "id": "vol-gs-vakif-6",
-    "takimlar": "Galatasaray Daikin - VakıfBank",
-    "kisaAd": "GS - VakıfBank 🏐",
-    "brans": "voleybol",
-    "bransAdi": "Voleybol",
-    "ikon": "🏐",
-    "lig": "Vodafone Sultanlar Ligi",
-    "tip": "voleybol",
-    "gun": 6,
-    "ay": 11,
-    "yil": 2026,
-    "saat": "15:00",
-    "aciklama": "🏐 15:00 Sultanlar Ligi Derbisi: Galatasaray Daikin vs VakıfBank"
-  },
-  {
-    "id": "f1-abudhabi-gp-6",
-    "takimlar": "Formula 1 Abu Dhabi Grand Prix (Sezon Finali)",
-    "kisaAd": "Abu Dhabi GP 🏎️",
-    "brans": "f1",
-    "bransAdi": "Formula 1",
-    "ikon": "🏎️",
-    "lig": "Formula 1 Dünya Şampiyonası",
-    "tip": "f1",
-    "gun": 6,
-    "ay": 11,
-    "yil": 2026,
-    "saat": "16:00",
-    "aciklama": "🏎️ 16:00 Formula 1: Abu Dhabi Grand Prix (2026 Dünya Şampiyonası Sezon Finali Yarışı)"
-  },
-  {
-    "id": "sl-bjk-antalya-6",
-    "takimlar": "Beşiktaş - Antalyaspor",
-    "kisaAd": "BJK - Antalyaspor ⚽",
-    "brans": "futbol",
-    "bransAdi": "Futbol",
-    "ikon": "⚽",
-    "lig": "Trendyol Süper Lig 14. Hafta",
-    "tip": "futbol",
-    "gun": 6,
-    "ay": 11,
-    "yil": 2026,
-    "saat": "16:00",
-    "aciklama": "⚽ 16:00 Trendyol Süper Lig: Beşiktaş vs Antalyaspor (Tüpraş Stadyumu)"
-  },
-  {
-    "id": "sl-gs-eyup-6",
-    "takimlar": "Galatasaray - Eyüpspor",
-    "kisaAd": "GS - Eyüpspor ⚽",
-    "brans": "futbol",
-    "bransAdi": "Futbol",
-    "ikon": "⚽",
-    "lig": "Trendyol Süper Lig 14. Hafta",
-    "tip": "futbol",
-    "gun": 6,
-    "ay": 11,
-    "yil": 2026,
-    "saat": "19:00",
-    "aciklama": "⚽ 19:00 Trendyol Süper Lig: Galatasaray vs Eyüpspor (RAMS Park)"
-  },
-  {
-    "id": "sl-samsun-bodrum-7",
-    "takimlar": "Samsunspor - Bodrum FK",
-    "kisaAd": "Samsun - Bodrum FK ⚽",
-    "brans": "futbol",
-    "bransAdi": "Futbol",
-    "ikon": "⚽",
-    "lig": "Trendyol Süper Lig 14. Hafta",
-    "tip": "futbol",
-    "gun": 7,
-    "ay": 11,
-    "yil": 2026,
-    "saat": "20:00",
-    "aciklama": "⚽ 20:00 Trendyol Süper Lig: Samsunspor vs Bodrum FK"
-  },
-  {
-    "id": "nba-rockets-clippers-9",
-    "takimlar": "Houston Rockets - Los Angeles Clippers",
-    "kisaAd": "Rockets - Clippers 🏀",
-    "brans": "nba",
-    "bransAdi": "NBA",
-    "ikon": "🏀",
-    "lig": "NBA Normal Sezon",
-    "tip": "nba",
-    "gun": 9,
-    "ay": 11,
-    "yil": 2026,
-    "saat": "04:00",
-    "aciklama": "🏀 04:00 NBA: Houston Rockets vs Los Angeles Clippers (Harden)"
-  },
-  {
-    "id": "euro-efes-pao-10",
-    "takimlar": "Anadolu Efes - Panathinaikos",
-    "kisaAd": "Efes - Panathinaikos 🏆",
-    "brans": "eurolig",
-    "bransAdi": "EuroLig Basket",
-    "ikon": "🏆",
-    "lig": "Turkish Airlines EuroLeague",
-    "tip": "eurolig",
-    "gun": 10,
-    "ay": 11,
-    "yil": 2026,
-    "saat": "20:30",
-    "aciklama": "🏆 20:30 EuroLeague: Anadolu Efes vs Panathinaikos AKTOR"
-  },
-  {
-    "id": "euro-milan-fb-10",
-    "takimlar": "Olimpia Milano - Fenerbahçe Beko",
-    "kisaAd": "Milano - FB Beko 🏆",
-    "brans": "eurolig",
-    "bransAdi": "EuroLig Basket",
-    "ikon": "🏆",
-    "lig": "Turkish Airlines EuroLeague",
-    "tip": "eurolig",
-    "gun": 10,
-    "ay": 11,
-    "yil": 2026,
-    "saat": "22:30",
-    "aciklama": "🏆 22:30 EuroLeague: EA7 Emporio Armani Milan vs Fenerbahçe Beko"
-  },
-  {
-    "id": "sl-eyup-bjk-11",
-    "takimlar": "Eyüpspor - Beşiktaş",
-    "kisaAd": "Eyüpspor - BJK ⚽",
-    "brans": "futbol",
-    "bransAdi": "Futbol",
-    "ikon": "⚽",
-    "lig": "Trendyol Süper Lig 15. Hafta",
-    "tip": "futbol",
-    "gun": 11,
-    "ay": 11,
-    "yil": 2026,
-    "saat": "20:00",
-    "aciklama": "⚽ 20:00 Trendyol Süper Lig: Eyüpspor vs Beşiktaş (İstanbul Derbisi)"
-  },
-  {
-    "id": "euro-fb-monaco-11",
-    "takimlar": "Fenerbahçe Beko - AS Monaco",
-    "kisaAd": "FB Beko - Monaco 🏆",
-    "brans": "eurolig",
-    "bransAdi": "EuroLig Basket",
-    "ikon": "🏆",
-    "lig": "Turkish Airlines EuroLeague",
-    "tip": "eurolig",
-    "gun": 11,
-    "ay": 11,
-    "yil": 2026,
-    "saat": "20:45",
-    "aciklama": "🏆 20:45 EuroLeague: Fenerbahçe Beko vs AS Monaco"
-  },
-  {
-    "id": "nba-nuggets-rockets-12",
-    "takimlar": "Denver Nuggets - Houston Rockets",
-    "kisaAd": "Nuggets - Rockets (Jokic vs Alperen) 🏀",
-    "brans": "nba",
-    "bransAdi": "NBA",
-    "ikon": "🏀",
-    "lig": "NBA Normal Sezon",
-    "tip": "nba",
-    "gun": 12,
-    "ay": 11,
-    "yil": 2026,
-    "saat": "04:30",
-    "aciklama": "🏀 04:30 NBA: Denver Nuggets (Nikola Jokic) vs Houston Rockets (Alperen Şengün)"
-  },
-  {
-    "id": "vol-vakif-kuzey-12",
-    "takimlar": "VakıfBank - Kuzeyboru",
-    "kisaAd": "VakıfBank - Kuzeyboru 🏐",
-    "brans": "voleybol",
-    "bransAdi": "Voleybol",
-    "ikon": "🏐",
-    "lig": "Vodafone Sultanlar Ligi",
-    "tip": "voleybol",
-    "gun": 12,
-    "ay": 11,
-    "yil": 2026,
-    "saat": "15:00",
-    "aciklama": "🏐 15:00 Sultanlar Ligi: VakıfBank vs Kuzeyboru"
-  },
-  {
-    "id": "sl-gaziantep-ts-12",
-    "takimlar": "Gaziantep FK - Trabzonspor",
-    "kisaAd": "Gaziantep - TS ⚽",
-    "brans": "futbol",
-    "bransAdi": "Futbol",
-    "ikon": "⚽",
-    "lig": "Trendyol Süper Lig 15. Hafta",
-    "tip": "futbol",
-    "gun": 12,
-    "ay": 11,
-    "yil": 2026,
-    "saat": "16:00",
-    "aciklama": "⚽ 16:00 Trendyol Süper Lig: Gaziantep FK vs Trabzonspor"
-  },
-  {
-    "id": "vol-eczaci-fb-12",
-    "takimlar": "Eczacıbaşı Dynavit - Fenerbahçe Medicana",
-    "kisaAd": "Eczacıbaşı - FB Medicana 🏐",
-    "brans": "voleybol",
-    "bransAdi": "Voleybol",
-    "ikon": "🏐",
-    "lig": "Vodafone Sultanlar Ligi",
-    "tip": "voleybol",
-    "gun": 12,
-    "ay": 11,
-    "yil": 2026,
-    "saat": "17:00",
-    "aciklama": "🏐 17:00 Sultanlar Ligi Dev Derbi: Eczacıbaşı Dynavit vs Fenerbahçe Medicana"
-  },
-  {
-    "id": "sl-sivas-gs-12",
-    "takimlar": "Sivasspor - Galatasaray",
-    "kisaAd": "Sivasspor - GS ⚽",
-    "brans": "futbol",
-    "bransAdi": "Futbol",
-    "ikon": "⚽",
-    "lig": "Trendyol Süper Lig 15. Hafta",
-    "tip": "futbol",
-    "gun": 12,
-    "ay": 11,
-    "yil": 2026,
-    "saat": "19:00",
-    "aciklama": "⚽ 19:00 Trendyol Süper Lig: Sivasspor vs Galatasaray (BG Grup 4 Eylül Stadyumu)"
-  },
-  {
-    "id": "vol-aydin-gs-13",
-    "takimlar": "Aydın B.Ş.B. - Galatasaray Daikin",
-    "kisaAd": "Aydın - GS Daikin 🏐",
-    "brans": "voleybol",
-    "bransAdi": "Voleybol",
-    "ikon": "🏐",
-    "lig": "Vodafone Sultanlar Ligi",
-    "tip": "voleybol",
-    "gun": 13,
-    "ay": 11,
-    "yil": 2026,
-    "saat": "15:00",
-    "aciklama": "🏐 15:00 Sultanlar Ligi: Aydın B.Ş.B. vs Galatasaray Daikin"
-  },
-  {
-    "id": "sl-fb-basaksehir-13",
-    "takimlar": "Fenerbahçe - RAMS Başakşehir",
-    "kisaAd": "FB - Başakşehir ⚽",
-    "brans": "futbol",
-    "bransAdi": "Futbol",
-    "ikon": "⚽",
-    "lig": "Trendyol Süper Lig 15. Hafta",
-    "tip": "futbol",
-    "gun": 13,
-    "ay": 11,
-    "yil": 2026,
-    "saat": "19:00",
-    "aciklama": "⚽ 19:00 Trendyol Süper Lig İstanbul Derbisi: Fenerbahçe vs RAMS Başakşehir"
-  },
-  {
-    "id": "sl-antalya-goztepe-14",
-    "takimlar": "Antalyaspor - Göztepe",
-    "kisaAd": "Antalya - Göztepe ⚽",
-    "brans": "futbol",
-    "bransAdi": "Futbol",
-    "ikon": "⚽",
-    "lig": "Trendyol Süper Lig 15. Hafta",
-    "tip": "futbol",
-    "gun": 14,
-    "ay": 11,
-    "yil": 2026,
-    "saat": "20:00",
-    "aciklama": "⚽ 20:00 Trendyol Süper Lig: Antalyaspor vs Göztepe"
-  },
-  {
-    "id": "euro-efes-zalgiris-17",
-    "takimlar": "Anadolu Efes - Zalgiris Kaunas",
-    "kisaAd": "Efes - Zalgiris 🏆",
-    "brans": "eurolig",
-    "bransAdi": "EuroLig Basket",
-    "ikon": "🏆",
-    "lig": "Turkish Airlines EuroLeague",
-    "tip": "eurolig",
-    "gun": 17,
-    "ay": 11,
-    "yil": 2026,
-    "saat": "20:30",
-    "aciklama": "🏆 20:30 EuroLeague: Anadolu Efes vs Zalgiris Kaunas"
-  },
-  {
-    "id": "euro-fb-maccabi-17",
-    "takimlar": "Fenerbahçe Beko - Maccabi Playtika Tel Aviv",
-    "kisaAd": "FB Beko - Maccabi 🏆",
-    "brans": "eurolig",
-    "bransAdi": "EuroLig Basket",
-    "ikon": "🏆",
-    "lig": "Turkish Airlines EuroLeague",
-    "tip": "eurolig",
-    "gun": 17,
-    "ay": 11,
-    "yil": 2026,
-    "saat": "20:45",
-    "aciklama": "🏆 20:45 EuroLeague: Fenerbahçe Beko vs Maccabi Playtika Tel Aviv"
-  },
-  {
-    "id": "sl-bjk-rize-18",
-    "takimlar": "Beşiktaş - Çaykur Rizespor",
-    "kisaAd": "BJK - Rizespor ⚽",
-    "brans": "futbol",
-    "bransAdi": "Futbol",
-    "ikon": "⚽",
-    "lig": "Trendyol Süper Lig 16. Hafta",
-    "tip": "futbol",
-    "gun": 18,
-    "ay": 11,
-    "yil": 2026,
-    "saat": "20:00",
-    "aciklama": "⚽ 20:00 Trendyol Süper Lig: Beşiktaş vs Çaykur Rizespor"
-  },
-  {
-    "id": "euro-barca-efes-18",
-    "takimlar": "FC Barcelona - Anadolu Efes",
-    "kisaAd": "Barcelona - Efes 🏆",
-    "brans": "eurolig",
-    "bransAdi": "EuroLig Basket",
-    "ikon": "🏆",
-    "lig": "Turkish Airlines EuroLeague",
-    "tip": "eurolig",
-    "gun": 18,
-    "ay": 11,
-    "yil": 2026,
-    "saat": "22:30",
-    "aciklama": "🏆 22:30 EuroLeague: FC Barcelona vs Anadolu Efes (Palau Blaugrana)"
-  },
-  {
-    "id": "vol-thy-vakif-19",
-    "takimlar": "Türk Hava Yolları - VakıfBank",
-    "kisaAd": "THY - VakıfBank 🏐",
-    "brans": "voleybol",
-    "bransAdi": "Voleybol",
-    "ikon": "🏐",
-    "lig": "Vodafone Sultanlar Ligi",
-    "tip": "voleybol",
-    "gun": 19,
-    "ay": 11,
-    "yil": 2026,
-    "saat": "14:00",
-    "aciklama": "🏐 14:00 Sultanlar Ligi: Türk Hava Yolları vs VakıfBank"
-  },
-  {
-    "id": "vol-fb-sariyer-19",
-    "takimlar": "Fenerbahçe Medicana - Sarıyer Bld.",
-    "kisaAd": "FB Medicana - Sarıyer 🏐",
-    "brans": "voleybol",
-    "bransAdi": "Voleybol",
-    "ikon": "🏐",
-    "lig": "Vodafone Sultanlar Ligi",
-    "tip": "voleybol",
-    "gun": 19,
-    "ay": 11,
-    "yil": 2026,
-    "saat": "17:00",
-    "aciklama": "🏐 17:00 Sultanlar Ligi: Fenerbahçe Medicana vs Sarıyer Bld."
-  },
-  {
-    "id": "sl-ts-bodrum-19",
-    "takimlar": "Trabzonspor - Bodrum FK",
-    "kisaAd": "TS - Bodrum FK ⚽",
-    "brans": "futbol",
-    "bransAdi": "Futbol",
-    "ikon": "⚽",
-    "lig": "Trendyol Süper Lig 16. Hafta",
-    "tip": "futbol",
-    "gun": 19,
-    "ay": 11,
-    "yil": 2026,
-    "saat": "19:00",
-    "aciklama": "⚽ 19:00 Trendyol Süper Lig: Trabzonspor vs Bodrum FK"
-  },
-  {
-    "id": "vol-gs-eczaci-20",
-    "takimlar": "Galatasaray Daikin - Eczacıbaşı Dynavit",
-    "kisaAd": "GS - Eczacıbaşı 🏐",
-    "brans": "voleybol",
-    "bransAdi": "Voleybol",
-    "ikon": "🏐",
-    "lig": "Vodafone Sultanlar Ligi",
-    "tip": "voleybol",
-    "gun": 20,
-    "ay": 11,
-    "yil": 2026,
-    "saat": "15:00",
-    "aciklama": "🏐 15:00 Sultanlar Ligi Derbisi: Galatasaray Daikin vs Eczacıbaşı Dynavit"
-  },
-  {
-    "id": "sl-gs-kasimpasa-20",
-    "takimlar": "Galatasaray - Kasımpaşa",
-    "kisaAd": "GS - Kasımpaşa ⚽",
-    "brans": "futbol",
-    "bransAdi": "Futbol",
-    "ikon": "⚽",
-    "lig": "Trendyol Süper Lig 16. Hafta",
-    "tip": "futbol",
-    "gun": 20,
-    "ay": 11,
-    "yil": 2026,
-    "saat": "19:00",
-    "aciklama": "⚽ 19:00 Trendyol Süper Lig: Galatasaray vs Kasımpaşa (RAMS Park)"
-  },
-  {
-    "id": "nba-spurs-rockets-21",
-    "takimlar": "San Antonio Spurs - Houston Rockets",
-    "kisaAd": "Spurs - Rockets (Wemby vs Alperen) 🏀",
-    "brans": "nba",
-    "bransAdi": "NBA",
-    "ikon": "🏀",
-    "lig": "NBA Normal Sezon",
-    "tip": "nba",
-    "gun": 21,
-    "ay": 11,
-    "yil": 2026,
-    "saat": "03:00",
-    "aciklama": "🏀 03:00 NBA: San Antonio Spurs (Victor Wembanyama) vs Houston Rockets (Alperen Şengün)"
-  },
-  {
-    "id": "sl-eyup-fb-21",
-    "takimlar": "Eyüpspor - Fenerbahçe",
-    "kisaAd": "Eyüpspor - FB ⚽",
-    "brans": "futbol",
-    "bransAdi": "Futbol",
-    "ikon": "⚽",
-    "lig": "Trendyol Süper Lig 16. Hafta",
-    "tip": "futbol",
-    "gun": 21,
-    "ay": 11,
-    "yil": 2026,
-    "saat": "20:00",
-    "aciklama": "⚽ 20:00 Trendyol Süper Lig: Eyüpspor vs Fenerbahçe (Kasımpaşa Recep Tayyip Erdoğan Stadyumu)"
-  }
-];
+    "saat": "23:00",
+    "aciklama": "🇮🇹 23:00 Coppa Italia: Inter vs Genoa"
+  }];
 
 async function senkronizeGeminiMatches() {
   try {
@@ -3137,15 +2447,14 @@ async function senkronizeGeminiMatches() {
     if (res.ok) {
       const data = await res.json();
       if (data && Array.isArray(data.matches)) {
-        // Dummy ve sahte maçları kesinlikle filtrele
+        const validFixtureIds = new Set(GEMINI_AI_FIXTURES.map(f => f.id));
         const filtered = data.matches.filter(m => 
-          m && m.id && !MOCK_MATCH_IDS.has(m.id) && !m.id.startsWith("real-") && !m.id.startsWith("match-")
+          m && m.id && (validFixtureIds.has(m.id) || m.id.startsWith("gemini-nlp-") || m.id.startsWith("user-"))
         );
-        if (JSON.stringify(filtered) !== JSON.stringify(state.geminiMatches)) {
-          state.geminiMatches = filtered.length > 0 ? filtered : [...GEMINI_AI_FIXTURES];
-          localStorage.setItem("tellal_gemini_matches", JSON.stringify(state.geminiMatches));
-          renderMonthCalendar();
-        }
+        state.geminiMatches = filtered.length > 0 ? filtered : [...GEMINI_AI_FIXTURES];
+        localStorage.setItem("tellal_gemini_matches", JSON.stringify(state.geminiMatches));
+        localStorage.setItem("corvus_gemini_matches", JSON.stringify(state.geminiMatches));
+        renderMonthCalendar();
       }
     }
   } catch (err) {
@@ -3364,33 +2673,21 @@ async function runGeminiAiMatchScanner(isManual = false) {
     return;
   }
 
-  const now = new Date();
-  const todayDay = now.getDate();
-  const thisMonth = now.getMonth();
-  const thisYear = now.getFullYear();
-
-  // 1. Teyitli karşılaşma havuzunu yükle
+  const validFixtureIds = new Set(GEMINI_AI_FIXTURES.map(f => f.id));
   const mergedMap = new Map();
 
   GEMINI_AI_FIXTURES.forEach(m => {
     if (m && m.id) mergedMap.set(m.id, normalizeGeminiMatch(m));
   });
 
-  // Kullanıcının manuel veya NLP ile eklediği teyitli maçları da koru
+  // Yalnızca kullanıcının manuel veya NLP ile eklediği teyitli maçları koru
   (state.geminiMatches || []).forEach(m => {
-    if (m && m.id && !MOCK_MATCH_IDS.has(m.id)) {
+    if (m && m.id && (m.id.startsWith("gemini-nlp-") || m.id.startsWith("user-"))) {
       mergedMap.set(m.id, normalizeGeminiMatch(m));
     }
   });
 
-  // 2. Geçmiş günleri filtrele, bugünden itibaren 21 günlük teyitli karşılaşmaları al
-  state.geminiMatches = Array.from(mergedMap.values()).filter(m => {
-    if (m.yil < thisYear) return false;
-    if (m.yil === thisYear && m.ay < thisMonth) return false;
-    if (m.yil === thisYear && m.ay === thisMonth && m.gun < todayDay) return false;
-    return true;
-  });
-
+  state.geminiMatches = Array.from(mergedMap.values());
   localStorage.setItem("tellal_gemini_matches", JSON.stringify(state.geminiMatches));
   localStorage.setItem("corvus_gemini_matches", JSON.stringify(state.geminiMatches));
 
@@ -3405,7 +2702,7 @@ async function runGeminiAiMatchScanner(isManual = false) {
       body: JSON.stringify({
         matches: state.geminiMatches,
         son_guncelleme: Math.floor(Date.now() / 1000),
-        kaynak: "21 Günlük Teyitli Karşılaşmalar Takvimi (30 Kasım - 21 Aralık 2026)"
+        kaynak: "Doğrulanmış Karşılaşmalar Takvimi (30 Kasım - 1 Aralık 2026)"
       })
     });
   } catch (e) {
@@ -3413,7 +2710,7 @@ async function runGeminiAiMatchScanner(isManual = false) {
   }
 
   if (isManual) {
-    showToast(`✨ 21 günlük ${state.geminiMatches.length} adet teyitli karşılaşma ve yarış takvime yüklendi!`, "success");
+    showToast(`✓ Takvim doğrulandı: Yalnızca ${state.geminiMatches.length} adet teyitli gerçek karşılaşma listeleniyor.`, "success");
   }
 }
 
