@@ -14,10 +14,12 @@
   <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png?v=1.4.8">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Inter:wght@300;400;500;600;700&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link
+    href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Inter:wght@300;400;500;600;700&family=Outfit:wght@400;500;600;700;800&display=swap"
+    rel="stylesheet">
   <link rel="stylesheet" href="style.css?v=1.6.0">
   <script>
-    (function() {
+    (function () {
       try {
         var auth = localStorage.getItem("corvus_auth_session") || localStorage.getItem("tellal_auth_session");
         if (auth) {
@@ -26,7 +28,7 @@
             document.documentElement.classList.add("role-yonetici");
           }
         }
-      } catch(e) {}
+      } catch (e) { }
     })();
   </script>
 </head>
@@ -77,7 +79,8 @@
         </div>
 
         <!-- Çıkış Yap Butonu -->
-        <button id="btnLogout" class="btn btn-secondary btn-sm" onclick="logoutUser()" title="Oturumu Kapat / Farklı Kullanıcı ile Giriş Yap">
+        <button id="btnLogout" class="btn btn-secondary btn-sm" onclick="logoutUser()"
+          title="Oturumu Kapat / Farklı Kullanıcı ile Giriş Yap">
           <span>🚪</span>
           <span>Çıkış</span>
         </button>
@@ -164,10 +167,8 @@
         </h2>
         <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
           <a href="https://calendar.google.com/calendar/u/0?cid=YzE3NjVmOWQ0MjFiMTgyMTk3OGFjNWZhYmJjZDA2YjBkZjBiODBmMjEyNDAzNDc2YjRkMzllYTcwNTcxMzhiNkBncm91cC5jYWxlbmRhci5nb29nbGUuY29t"
-             target="_blank"
-             rel="noopener noreferrer"
-             class="btn-gcalendar-header"
-             title="Google Takvim'de 'Yayın Takvimi'ni Aç">
+            target="_blank" rel="noopener noreferrer" class="btn-gcalendar-header"
+            title="Google Takvim'de 'Yayın Takvimi'ni Aç">
             <span style="font-size: 1.05rem;">📅</span>
             <span>Google Takvimi Aç</span>
           </a>
@@ -194,7 +195,8 @@
         <div class="calendar-controls-right" style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
           <!-- Karşılaşmalar Filtre Butonu & Açılır Menüsü -->
           <div class="matches-filter-wrapper" id="matchesFilterWrapper">
-            <button class="btn-matches-filter" id="btnMatchesFilter" type="button" aria-expanded="false" aria-haspopup="true" title="Karşılaşma Branşlarını Filtrele">
+            <button class="btn-matches-filter" id="btnMatchesFilter" type="button" aria-expanded="false"
+              aria-haspopup="true" title="Karşılaşma Branşlarını Filtrele">
               <span>🏆</span>
               <span>Karşılaşmalar</span>
               <span class="filter-arrow-icon" id="matchesFilterArrow">▾</span>
@@ -309,7 +311,7 @@
           © 2026 <strong>Corvus Cloud Hub</strong> — Tüm hakları saklıdır.
         </p>
         <div class="footer-meta">
-          <span class="footer-badge">v1.6.4</span>
+          <span class="footer-badge">v1.6.5</span>
           <span class="footer-divider">•</span>
           <span>YouTube Canlı Yayın & Takvim Otomasyonu</span>
         </div>
@@ -503,7 +505,8 @@
               </p>
             </div>
           </div>
-          <button id="btnGeminiQuickSync" class="btn btn-gemini-ai btn-block" style="margin-top: 14px; justify-content: center;">
+          <button id="btnGeminiQuickSync" class="btn btn-gemini-ai btn-block"
+            style="margin-top: 14px; justify-content: center;">
             <span class="ai-sparkle">✨</span>
             <span id="geminiQuickSyncText">21 Günlük Fikstürü Takvime Yükle</span>
           </button>
@@ -515,17 +518,22 @@
 
         <!-- 2. Serbest Metinden Maç Çıkarma Kartı -->
         <div class="gemini-nlp-card">
-          <label for="geminiNlpInput" style="display: flex; align-items: center; gap: 6px; font-weight: 600; color: #fff; margin-bottom: 6px; font-size: 0.92rem;">
+          <label for="geminiNlpInput"
+            style="display: flex; align-items: center; gap: 6px; font-weight: 600; color: #fff; margin-bottom: 6px; font-size: 0.92rem;">
             <span>🤖</span> Metin veya Duyurudan Maç Çıkar
           </label>
           <p style="margin: 0 0 10px 0; color: var(--text-dim); font-size: 0.83rem; line-height: 1.4;">
-            Bir duyuru metni, haber veya maç notu yazın. Gemini AI tarih, saat, branş ve ikonları otomatik tespit edip takvime ekler.
+            Bir duyuru metni, haber veya maç notu yazın. Gemini AI tarih, saat, branş ve ikonları otomatik tespit edip
+            takvime ekler.
           </p>
-          <textarea id="geminiNlpInput" class="form-control" rows="3" placeholder="Örn: 18 Kasım Çarşamba 20:45 Fenerbahçe Beko - ASVEL EuroLeague maçı"></textarea>
-          
-          <div id="geminiNlpStatus" style="display: none; margin-top: 10px; font-size: 0.88rem; padding: 10px; border-radius: 8px;"></div>
+          <textarea id="geminiNlpInput" class="form-control" rows="3"
+            placeholder="Örn: 18 Kasım Çarşamba 20:45 Fenerbahçe Beko - ASVEL EuroLeague maçı"></textarea>
 
-          <button id="btnGeminiParseAdd" class="btn btn-primary btn-block" style="margin-top: 12px; justify-content: center;">
+          <div id="geminiNlpStatus"
+            style="display: none; margin-top: 10px; font-size: 0.88rem; padding: 10px; border-radius: 8px;"></div>
+
+          <button id="btnGeminiParseAdd" class="btn btn-primary btn-block"
+            style="margin-top: 12px; justify-content: center;">
             <span>✨</span>
             <span id="geminiParseBtnText">Gemini ile Çözümle ve Takvime Ekle</span>
           </button>
@@ -564,8 +572,10 @@
         <div class="form-group">
           <label for="loginPasswordInput">Şifre</label>
           <div class="password-input-wrapper">
-            <input type="password" id="loginPasswordInput" class="form-control" placeholder="Şifrenizi girin..." required autocomplete="current-password">
-            <button type="button" class="btn-toggle-password" id="btnTogglePassword" title="Şifreyi Göster / Gizle">👁️</button>
+            <input type="password" id="loginPasswordInput" class="form-control" placeholder="Şifrenizi girin..."
+              required autocomplete="current-password">
+            <button type="button" class="btn-toggle-password" id="btnTogglePassword"
+              title="Şifreyi Göster / Gizle">👁️</button>
           </div>
         </div>
 
