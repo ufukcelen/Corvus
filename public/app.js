@@ -4,7 +4,7 @@
  * Sürüm: v1.4.8
  */
 
-const APP_VERSION = "1.6.8";
+const APP_VERSION = "1.6.9";
 
 // Global State
 const NTFY_TOPIC_TAKVIM = "tellal_takvim_sync_u_y_8832";
@@ -279,24 +279,29 @@ async function initCalendarData() {
     }
   }
 
-  // Gemini AI Maçlarını localStorage'dan yükle (Dummy, uydurma veya teyitsiz maçları ayıkla)
+  // Gemini AI Maçlarını yükle (Resmi fikstürü her zaman koru + varsa kullanıcı maçlarını ekle)
   const validFixtureIds = new Set(GEMINI_AI_FIXTURES.map(f => f.id));
   const localMatches = localStorage.getItem("corvus_gemini_matches") || localStorage.getItem("tellal_gemini_matches");
+  const fixtureMap = new Map();
+  // 1. Resmi ve teyitli temel fikstürü daima ekle
+  GEMINI_AI_FIXTURES.forEach(f => fixtureMap.set(f.id, f));
+
+  // 2. Varsa kullanıcının önceden eklediği geçerli maçları ekle
   if (localMatches) {
     try {
       const parsed = JSON.parse(localMatches);
-      state.geminiMatches = (parsed || []).filter(m => 
-        m && m.id && (validFixtureIds.has(m.id) || m.id.startsWith("gemini-nlp-") || m.id.startsWith("user-"))
-      );
-      if (state.geminiMatches.length === 0) {
-        state.geminiMatches = [...GEMINI_AI_FIXTURES];
+      if (Array.isArray(parsed)) {
+        parsed.forEach(m => {
+          if (m && m.id && (validFixtureIds.has(m.id) || m.id.startsWith("gemini-nlp-") || m.id.startsWith("user-"))) {
+            fixtureMap.set(m.id, m);
+          }
+        });
       }
     } catch (e) {
-      state.geminiMatches = [...GEMINI_AI_FIXTURES];
+      console.warn("Local maçlar ayrıştırılamadı:", e);
     }
-  } else {
-    state.geminiMatches = [...GEMINI_AI_FIXTURES];
   }
+  state.geminiMatches = Array.from(fixtureMap.values());
   localStorage.setItem("corvus_gemini_matches", JSON.stringify(state.geminiMatches));
   localStorage.setItem("tellal_gemini_matches", JSON.stringify(state.geminiMatches));
 
@@ -305,12 +310,16 @@ async function initCalendarData() {
   if (localSports) {
     try {
       const parsedSports = JSON.parse(localSports);
-      if (Array.isArray(parsedSports)) {
+      if (Array.isArray(parsedSports) && parsedSports.length > 0) {
         state.selectedSports = parsedSports;
+      } else {
+        state.selectedSports = [...ALL_SPORTS];
       }
     } catch (e) {
-      console.warn("Spor filtreleri okunamadı:", e);
+      state.selectedSports = [...ALL_SPORTS];
     }
+  } else {
+    state.selectedSports = [...ALL_SPORTS];
   }
   updateMatchesFilterUI();
 
@@ -1219,6 +1228,7 @@ async function senkronizeEtUzak(bildirimVer = true) {
           kaydetYerel();
           renderCalendar();
           updateStats();
+          renderMonthCalendar();
           if (bildirimVer) {
             const kimden = data.guncelleyen ? `(${data.guncelleyen})` : "";
             showToast(`✓ Buluttan en güncel takvim eşitlendi! ${kimden}`, "success");
@@ -2185,8 +2195,9 @@ function renderRollingCalendar(grid, title, now, parsedItems) {
       }).join("");
     }
 
+    const todayClass = isToday ? "today" : "";
     html += `
-      <div class="cal-day-cell" data-day="${d}" data-month="${m}" data-year="${y}" onclick="selectCalendarDay(${d}, '${dayName}', ${m}, ${y})">
+      <div class="cal-day-cell ${todayClass}" data-day="${d}" data-month="${m}" data-year="${y}" onclick="selectCalendarDay(${d}, '${dayName}', ${m}, ${y})">
         <div class="cal-day-top">
           ${dayTopHtml}
         </div>
@@ -2466,6 +2477,7 @@ function broadcastMatchesDay(item, d, monthIdx, year, dayName, isToday, todayDat
 // KESİN KURAL: Asla dummy (gerçekte olmayan veya uydurma) maç/etkinlik takvime eklenmez.
 // Yalnızca kullanıcı tarafından eklenen veya teyitli gerçek etkinlikler gösterilir.
 const GEMINI_AI_FIXTURES = [
+  // 30 Kasım 2026 (Pazartesi)
   {
     "id": "sl-goztepe-ts-30",
     "takimlar": "Göztepe - Trabzonspor",
@@ -2496,6 +2508,7 @@ const GEMINI_AI_FIXTURES = [
     "saat": "21:00",
     "aciklama": "⚽ 21:00 Trendyol Süper Lig Dev Derbi: Beşiktaş vs Galatasaray (Tüpraş Stadyumu)"
   },
+  // 1 Aralık 2026 (Salı)
   {
     "id": "tk-nilufer-rize-1",
     "takimlar": "Nilüfer Belediye - Rizespor",
@@ -2600,23 +2613,365 @@ const GEMINI_AI_FIXTURES = [
     "yil": 2026,
     "saat": "23:00",
     "aciklama": "🇮🇹 23:00 Coppa Italia: Inter vs Genoa"
-  }];
+  },
+  // 2 Aralık 2026 (Çarşamba) - Ziraat Türkiye Kupası 4. Tur
+  {
+    "id": "tk-maras-erzurum-2",
+    "takimlar": "K.Maraş İstiklal - Erzurumspor FK",
+    "kisaAd": "Maraş - Erzurum 🏆",
+    "brans": "futbol",
+    "bransAdi": "Futbol",
+    "ikon": "🏆",
+    "lig": "Ziraat Türkiye Kupası",
+    "tip": "futbol",
+    "gun": 2,
+    "ay": 11,
+    "yil": 2026,
+    "saat": "13:00",
+    "aciklama": "🏆 13:00 Ziraat Türkiye Kupası: K.Maraş İstiklal vs Erzurumspor FK"
+  },
+  {
+    "id": "tk-sivas-mugla-2",
+    "takimlar": "Sivasspor - Muğlaspor",
+    "kisaAd": "Sivasspor - Muğla 🏆",
+    "brans": "futbol",
+    "bransAdi": "Futbol",
+    "ikon": "🏆",
+    "lig": "Ziraat Türkiye Kupası",
+    "tip": "futbol",
+    "gun": 2,
+    "ay": 11,
+    "yil": 2026,
+    "saat": "13:30",
+    "aciklama": "🏆 13:30 Ziraat Türkiye Kupası: Sivasspor vs Muğlaspor"
+  },
+  {
+    "id": "tk-silivri-bursa-2",
+    "takimlar": "Silivrispor - Bursaspor",
+    "kisaAd": "Silivri - Bursaspor 🏆",
+    "brans": "futbol",
+    "bransAdi": "Futbol",
+    "ikon": "🏆",
+    "lig": "Ziraat Türkiye Kupası",
+    "tip": "futbol",
+    "gun": 2,
+    "ay": 11,
+    "yil": 2026,
+    "saat": "13:30",
+    "aciklama": "🏆 13:30 Ziraat Türkiye Kupası: Silivrispor vs Bursaspor"
+  },
+  {
+    "id": "tk-eskisehir-samsun-2",
+    "takimlar": "Eskişehir Anadoluspor - Samsunspor",
+    "kisaAd": "Eskişehir - Samsun 🏆",
+    "brans": "futbol",
+    "bransAdi": "Futbol",
+    "ikon": "🏆",
+    "lig": "Ziraat Türkiye Kupası",
+    "tip": "futbol",
+    "gun": 2,
+    "ay": 11,
+    "yil": 2026,
+    "saat": "14:00",
+    "aciklama": "🏆 14:00 Ziraat Türkiye Kupası: Eskişehir Anadoluspor vs Samsunspor"
+  },
+  {
+    "id": "tk-antalya-yildirim-2",
+    "takimlar": "Antalyaspor - Bursa Yıldırımspor",
+    "kisaAd": "Antalya - Yıldırım 🏆",
+    "brans": "futbol",
+    "bransAdi": "Futbol",
+    "ikon": "🏆",
+    "lig": "Ziraat Türkiye Kupası",
+    "tip": "futbol",
+    "gun": 2,
+    "ay": 11,
+    "yil": 2026,
+    "saat": "15:00",
+    "aciklama": "🏆 15:00 Ziraat Türkiye Kupası: Antalyaspor vs Bursa Yıldırımspor"
+  },
+  {
+    "id": "tk-bodrum-eskisehir-2",
+    "takimlar": "Bodrum FK - Eskişehirspor",
+    "kisaAd": "Bodrum - Eskişehir 🏆",
+    "brans": "futbol",
+    "bransAdi": "Futbol",
+    "ikon": "🏆",
+    "lig": "Ziraat Türkiye Kupası",
+    "tip": "futbol",
+    "gun": 2,
+    "ay": 11,
+    "yil": 2026,
+    "saat": "15:00",
+    "aciklama": "🏆 15:00 Ziraat Türkiye Kupası: Bodrum FK vs Eskişehirspor"
+  },
+  {
+    "id": "tk-kocaeli-serik-2",
+    "takimlar": "Kocaelispor - Serikspor",
+    "kisaAd": "Kocaeli - Serik 🏆",
+    "brans": "futbol",
+    "bransAdi": "Futbol",
+    "ikon": "🏆",
+    "lig": "Ziraat Türkiye Kupası",
+    "tip": "futbol",
+    "gun": 2,
+    "ay": 11,
+    "yil": 2026,
+    "saat": "18:00",
+    "aciklama": "🏆 18:00 Ziraat Türkiye Kupası: Kocaelispor vs Serikspor"
+  },
+  {
+    "id": "tk-amed-karsiyaka-2",
+    "takimlar": "Amed SF - Karşıyaka",
+    "kisaAd": "Amed - Karşıyaka 🏆",
+    "brans": "futbol",
+    "bransAdi": "Futbol",
+    "ikon": "🏆",
+    "lig": "Ziraat Türkiye Kupası",
+    "tip": "futbol",
+    "gun": 2,
+    "ay": 11,
+    "yil": 2026,
+    "saat": "20:30",
+    "aciklama": "🏆 20:30 Ziraat Türkiye Kupası: Amed Sportif Faaliyetler vs Karşıyaka"
+  },
+  // 3 Aralık 2026 (Perşembe) - Ziraat Türkiye Kupası & EuroLeague
+  {
+    "id": "tk-bitlis-kasimpasa-3",
+    "takimlar": "Bitlis 1916 - Kasımpaşa",
+    "kisaAd": "Bitlis - Kasımpaşa 🏆",
+    "brans": "futbol",
+    "bransAdi": "Futbol",
+    "ikon": "🏆",
+    "lig": "Ziraat Türkiye Kupası",
+    "tip": "futbol",
+    "gun": 3,
+    "ay": 11,
+    "yil": 2026,
+    "saat": "13:00",
+    "aciklama": "🏆 13:00 Ziraat Türkiye Kupası: Bitlis 1916 vs Kasımpaşa"
+  },
+  {
+    "id": "tk-eyup-mus-3",
+    "takimlar": "Eyüpspor - Muşspor",
+    "kisaAd": "Eyüpspor - Muşspor 🏆",
+    "brans": "futbol",
+    "bransAdi": "Futbol",
+    "ikon": "🏆",
+    "lig": "Ziraat Türkiye Kupası",
+    "tip": "futbol",
+    "gun": 3,
+    "ay": 11,
+    "yil": 2026,
+    "saat": "15:30",
+    "aciklama": "🏆 15:30 Ziraat Türkiye Kupası: Eyüpspor vs Muşspor"
+  },
+  {
+    "id": "tk-ankaragucu-gbirligi-3",
+    "takimlar": "MKE Ankaragücü - Gençlerbirliği",
+    "kisaAd": "Ankaragücü - GB 🏆",
+    "brans": "futbol",
+    "bransAdi": "Futbol",
+    "ikon": "🏆",
+    "lig": "Ziraat Türkiye Kupası",
+    "tip": "futbol",
+    "gun": 3,
+    "ay": 11,
+    "yil": 2026,
+    "saat": "18:00",
+    "aciklama": "🏆 18:00 Ziraat Türkiye Kupası Başkent Derbisi: Ankaragücü vs Gençlerbirliği"
+  },
+  {
+    "id": "tk-goztepe-erciyes-3",
+    "takimlar": "Göztepe - Erciyes 38",
+    "kisaAd": "Göztepe - Erciyes 🏆",
+    "brans": "futbol",
+    "bransAdi": "Futbol",
+    "ikon": "🏆",
+    "lig": "Ziraat Türkiye Kupası",
+    "tip": "futbol",
+    "gun": 3,
+    "ay": 11,
+    "yil": 2026,
+    "saat": "20:30",
+    "aciklama": "🏆 20:30 Ziraat Türkiye Kupası: Göztepe vs Erciyes 38"
+  },
+  {
+    "id": "el-efes-valencia-3",
+    "takimlar": "Anadolu Efes - Valencia Basket",
+    "kisaAd": "Efes - Valencia 🏀",
+    "brans": "eurolig",
+    "bransAdi": "EuroLig",
+    "ikon": "🏀",
+    "lig": "Turkish Airlines EuroLeague",
+    "tip": "eurolig",
+    "gun": 3,
+    "ay": 11,
+    "yil": 2026,
+    "saat": "20:30",
+    "aciklama": "🏀 20:30 EuroLeague: Anadolu Efes vs Valencia Basket (Basketbol Gelişim Merkezi)"
+  },
+  {
+    "id": "el-fb-kizilyildiz-3",
+    "takimlar": "Fenerbahçe Beko - Crvena Zvezda",
+    "kisaAd": "FB Beko - Kızılyıldız 🏀",
+    "brans": "eurolig",
+    "bransAdi": "EuroLig",
+    "ikon": "🏀",
+    "lig": "Turkish Airlines EuroLeague",
+    "tip": "eurolig",
+    "gun": 3,
+    "ay": 11,
+    "yil": 2026,
+    "saat": "20:45",
+    "aciklama": "🏀 20:45 EuroLeague: Fenerbahçe Beko vs Crvena Zvezda (Ülker Arena)"
+  },
+  // 4 Aralık 2026 (Cuma) - Trendyol Süper Lig 14. Hafta
+  {
+    "id": "sl-gs-rize-4",
+    "takimlar": "Galatasaray - Çaykur Rizespor",
+    "kisaAd": "Galatasaray - Rize ⚽",
+    "brans": "futbol",
+    "bransAdi": "Futbol",
+    "ikon": "⚽",
+    "lig": "Trendyol Süper Lig",
+    "tip": "futbol",
+    "gun": 4,
+    "ay": 11,
+    "yil": 2026,
+    "saat": "20:00",
+    "aciklama": "⚽ 20:00 Trendyol Süper Lig 14. Hafta: Galatasaray vs Çaykur Rizespor (RAMS Park)"
+  },
+  // 5 Aralık 2026 (Cumartesi) - Trendyol Süper Lig 14. Hafta
+  {
+    "id": "sl-konya-gaziantep-5",
+    "takimlar": "Konyaspor - Gaziantep FK",
+    "kisaAd": "Konya - Gaziantep ⚽",
+    "brans": "futbol",
+    "bransAdi": "Futbol",
+    "ikon": "⚽",
+    "lig": "Trendyol Süper Lig",
+    "tip": "futbol",
+    "gun": 5,
+    "ay": 11,
+    "yil": 2026,
+    "saat": "13:30",
+    "aciklama": "⚽ 13:30 Trendyol Süper Lig: Konyaspor vs Gaziantep FK"
+  },
+  {
+    "id": "sl-amed-alanya-5",
+    "takimlar": "Amed SF - Alanyaspor",
+    "kisaAd": "Amed - Alanyaspor ⚽",
+    "brans": "futbol",
+    "bransAdi": "Futbol",
+    "ikon": "⚽",
+    "lig": "Trendyol Süper Lig",
+    "tip": "futbol",
+    "gun": 5,
+    "ay": 11,
+    "yil": 2026,
+    "saat": "16:00",
+    "aciklama": "⚽ 16:00 Trendyol Süper Lig: Amed Sportif vs Corendon Alanyaspor"
+  },
+  {
+    "id": "sl-basaksehir-fb-5",
+    "takimlar": "Başakşehir - Fenerbahçe",
+    "kisaAd": "Başakşehir - FB ⚽",
+    "brans": "futbol",
+    "bransAdi": "Futbol",
+    "ikon": "⚽",
+    "lig": "Trendyol Süper Lig",
+    "tip": "futbol",
+    "gun": 5,
+    "ay": 11,
+    "yil": 2026,
+    "saat": "19:00",
+    "aciklama": "⚽ 19:00 Trendyol Süper Lig: RAMS Başakşehir vs Fenerbahçe (Fatih Terim Stadyumu)"
+  },
+  // 6 Aralık 2026 (Pazar) - Trendyol Süper Lig 14. Hafta
+  {
+    "id": "sl-gbirligi-eyup-6",
+    "takimlar": "Gençlerbirliği - Eyüpspor",
+    "kisaAd": "GB - Eyüpspor ⚽",
+    "brans": "futbol",
+    "bransAdi": "Futbol",
+    "ikon": "⚽",
+    "lig": "Trendyol Süper Lig",
+    "tip": "futbol",
+    "gun": 6,
+    "ay": 11,
+    "yil": 2026,
+    "saat": "13:30",
+    "aciklama": "⚽ 13:30 Trendyol Süper Lig: Gençlerbirliği vs Eyüpspor"
+  },
+  {
+    "id": "sl-bjk-samsun-6",
+    "takimlar": "Beşiktaş - Samsunspor",
+    "kisaAd": "BJK - Samsunspor ⚽",
+    "brans": "futbol",
+    "bransAdi": "Futbol",
+    "ikon": "⚽",
+    "lig": "Trendyol Süper Lig",
+    "tip": "futbol",
+    "gun": 6,
+    "ay": 11,
+    "yil": 2026,
+    "saat": "16:00",
+    "aciklama": "⚽ 16:00 Trendyol Süper Lig: Beşiktaş vs Samsunspor (Tüpraş Stadyumu)"
+  },
+  {
+    "id": "sl-ts-corum-6",
+    "takimlar": "Trabzonspor - Çorum FK",
+    "kisaAd": "Trabzonspor - Çorum ⚽",
+    "brans": "futbol",
+    "bransAdi": "Futbol",
+    "ikon": "⚽",
+    "lig": "Trendyol Süper Lig",
+    "tip": "futbol",
+    "gun": 6,
+    "ay": 11,
+    "yil": 2026,
+    "saat": "19:00",
+    "aciklama": "⚽ 19:00 Trendyol Süper Lig: Trabzonspor vs Arca Çorum FK (Papara Park)"
+  },
+  // 7 Aralık 2026 (Pazartesi) - Trendyol Süper Lig 14. Hafta
+  {
+    "id": "sl-kasimpasa-goztepe-7",
+    "takimlar": "Kasımpaşa - Göztepe",
+    "kisaAd": "Kasımpaşa - Göztepe ⚽",
+    "brans": "futbol",
+    "bransAdi": "Futbol",
+    "ikon": "⚽",
+    "lig": "Trendyol Süper Lig",
+    "tip": "futbol",
+    "gun": 7,
+    "ay": 11,
+    "yil": 2026,
+    "saat": "20:00",
+    "aciklama": "⚽ 20:00 Trendyol Süper Lig: Kasımpaşa vs Göztepe (Recep Tayyip Erdoğan Stadyumu)"
+  }
+];
 
 async function senkronizeGeminiMatches() {
   try {
     const res = await fetch(`${FIREBASE_DB_URL}/gemini_matches.json?t=${Date.now()}`);
     if (res.ok) {
       const data = await res.json();
+      const validFixtureIds = new Set(GEMINI_AI_FIXTURES.map(f => f.id));
+      const fixtureMap = new Map();
+      GEMINI_AI_FIXTURES.forEach(f => fixtureMap.set(f.id, f));
+
       if (data && Array.isArray(data.matches)) {
-        const validFixtureIds = new Set(GEMINI_AI_FIXTURES.map(f => f.id));
-        const filtered = data.matches.filter(m => 
-          m && m.id && (validFixtureIds.has(m.id) || m.id.startsWith("gemini-nlp-") || m.id.startsWith("user-"))
-        );
-        state.geminiMatches = filtered.length > 0 ? filtered : [...GEMINI_AI_FIXTURES];
-        localStorage.setItem("tellal_gemini_matches", JSON.stringify(state.geminiMatches));
-        localStorage.setItem("corvus_gemini_matches", JSON.stringify(state.geminiMatches));
-        renderMonthCalendar();
+        data.matches.forEach(m => {
+          if (m && m.id && (validFixtureIds.has(m.id) || m.id.startsWith("gemini-nlp-") || m.id.startsWith("user-"))) {
+            fixtureMap.set(m.id, m);
+          }
+        });
       }
+      state.geminiMatches = Array.from(fixtureMap.values());
+      localStorage.setItem("tellal_gemini_matches", JSON.stringify(state.geminiMatches));
+      localStorage.setItem("corvus_gemini_matches", JSON.stringify(state.geminiMatches));
+      renderMonthCalendar();
     }
   } catch (err) {
     console.warn("Gemini maç senkronizasyon:", err);
