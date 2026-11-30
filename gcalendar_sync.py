@@ -289,7 +289,7 @@ def google_takvim_senkronize_et(satirlar=None):
         ]
         if item["bilgi"]:
             desc_lines.append(f"Ek Not / Karşılaşma: {item['bilgi']}")
-        desc_lines.append("Panel: https://tellal-otomasyon.web.app")
+        desc_lines.append("Panel: https://corvus-otomasyon.web.app")
         desc_lines.append(f"[Corvus-ID: {item['sync_id']}]")
         description = "\\n".join(desc_lines)
 
@@ -323,7 +323,7 @@ def google_takvim_senkronize_et(satirlar=None):
             tell application "Calendar"
                 set targetCal to first calendar whose name is "{CALENDAR_NAME}"
                 tell targetCal
-                    set newEvt to make new event at end of events with properties {{summary:"{clean_summary}", start date:(date "{start_str}"), end date:(date "{end_str}"), description:"{description}", url:"https://tellal-otomasyon.web.app"}}
+                    set newEvt to make new event at end of events with properties {{summary:"{clean_summary}", start date:(date "{start_str}"), end date:(date "{end_str}"), description:"{description}", url:"https://corvus-otomasyon.web.app"}}
                     return uid of newEvt
                 end tell
             end tell

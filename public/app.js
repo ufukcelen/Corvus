@@ -1142,7 +1142,7 @@ function openGoogleCalendarForBroadcast(index) {
   if (item.bilgi) {
     descLines.push(`Ek Not / Maç: ${item.bilgi}`);
   }
-  descLines.push("Panel: https://tellal-otomasyon.web.app");
+  descLines.push("Panel: https://corvus-otomasyon.web.app");
 
   const details = descLines.join("\n");
   const dates = `${formatGCal(startDt)}/${formatGCal(endDt)}`;
