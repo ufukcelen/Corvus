@@ -4,7 +4,7 @@
  * Sürüm: v1.4.8
  */
 
-const APP_VERSION = "1.6.9";
+const APP_VERSION = "1.7.0";
 
 // Global State
 const NTFY_TOPIC_TAKVIM = "tellal_takvim_sync_u_y_8832";
@@ -2182,7 +2182,7 @@ function renderRollingCalendar(grid, title, now, parsedItems) {
     if (matchingMatches.length > 0) {
       eventsHtml += matchingMatches.map(match => {
         const brans = match.brans || (match.tip === "milli" ? "futbol" : (match.tip || "futbol"));
-        const icon = match.ikon || "⚽";
+        const icon = match.ikon || (brans === "voleybol" ? "🏐" : (brans === "nba" || brans === "eurolig") ? "🏀" : brans === "tenis" ? "🎾" : brans === "f1" ? "🏎️" : "⚽");
 
         return `
           <div class="cal-event-pill gemini-match ${brans}" 
@@ -2243,7 +2243,7 @@ function renderFixedMonthCalendar(grid, title, now, parsedItems) {
     if (prevMatches.length > 0) {
       prevEventsHtml = prevMatches.map(m => {
         const brans = m.brans || (m.tip === "milli" ? "futbol" : (m.tip || "futbol"));
-        const icon = m.ikon || "⚽";
+        const icon = m.ikon || (brans === "voleybol" ? "🏐" : (brans === "nba" || brans === "eurolig") ? "🏀" : brans === "tenis" ? "🎾" : brans === "f1" ? "🏎️" : "⚽");
         return `
           <div class="cal-event-pill gemini-match ${brans}" 
                title="${escapeHtml(m.aciklama)} (Detaylar ve İşlemler)"
@@ -2315,7 +2315,7 @@ function renderFixedMonthCalendar(grid, title, now, parsedItems) {
     if (matchingMatches.length > 0) {
       eventsHtml += matchingMatches.map(m => {
         const brans = m.brans || (m.tip === "milli" ? "futbol" : (m.tip || "futbol"));
-        const icon = m.ikon || "⚽";
+        const icon = m.ikon || (brans === "voleybol" ? "🏐" : (brans === "nba" || brans === "eurolig") ? "🏀" : brans === "tenis" ? "🎾" : brans === "f1" ? "🏎️" : "⚽");
 
         return `
           <div class="cal-event-pill gemini-match ${brans}" 
@@ -2360,7 +2360,7 @@ function renderFixedMonthCalendar(grid, title, now, parsedItems) {
     if (nextMatches.length > 0) {
       nextEventsHtml = nextMatches.map(m => {
         const brans = m.brans || (m.tip === "milli" ? "futbol" : (m.tip || "futbol"));
-        const icon = m.ikon || "⚽";
+        const icon = m.ikon || (brans === "voleybol" ? "🏐" : (brans === "nba" || brans === "eurolig") ? "🏀" : brans === "tenis" ? "🎾" : brans === "f1" ? "🏎️" : "⚽");
         return `
           <div class="cal-event-pill gemini-match ${brans}" 
                title="${escapeHtml(m.aciklama)} (Detaylar ve İşlemler)"
@@ -2477,7 +2477,6 @@ function broadcastMatchesDay(item, d, monthIdx, year, dayName, isToday, todayDat
 // KESİN KURAL: Asla dummy (gerçekte olmayan veya uydurma) maç/etkinlik takvime eklenmez.
 // Yalnızca kullanıcı tarafından eklenen veya teyitli gerçek etkinlikler gösterilir.
 const GEMINI_AI_FIXTURES = [
-  // 30 Kasım 2026 (Pazartesi)
   {
     "id": "sl-goztepe-ts-30",
     "takimlar": "Göztepe - Trabzonspor",
@@ -2508,7 +2507,36 @@ const GEMINI_AI_FIXTURES = [
     "saat": "21:00",
     "aciklama": "⚽ 21:00 Trendyol Süper Lig Dev Derbi: Beşiktaş vs Galatasaray (Tüpraş Stadyumu)"
   },
-  // 1 Aralık 2026 (Salı)
+  {
+    "id": "nba-celtics-mavs-30",
+    "takimlar": "Boston Celtics - Dallas Mavericks",
+    "kisaAd": "Celtics - Mavs 🏀",
+    "brans": "nba",
+    "bransAdi": "NBA",
+    "ikon": "🏀",
+    "lig": "NBA Normal Sezon",
+    "tip": "nba",
+    "gun": 30,
+    "ay": 10,
+    "yil": 2026,
+    "saat": "03:00",
+    "aciklama": "🏀 03:00 NBA: Boston Celtics vs Dallas Mavericks (TD Garden)"
+  },
+  {
+    "id": "nba-lakers-rockets-30",
+    "takimlar": "LA Lakers - Houston Rockets",
+    "kisaAd": "Lakers - Rockets 🏀",
+    "brans": "nba",
+    "bransAdi": "NBA",
+    "ikon": "🏀",
+    "lig": "NBA Normal Sezon",
+    "tip": "nba",
+    "gun": 30,
+    "ay": 10,
+    "yil": 2026,
+    "saat": "03:30",
+    "aciklama": "🏀 03:30 NBA: Los Angeles Lakers vs Houston Rockets (Crypto.com Arena)"
+  },
   {
     "id": "tk-nilufer-rize-1",
     "takimlar": "Nilüfer Belediye - Rizespor",
@@ -2614,7 +2642,51 @@ const GEMINI_AI_FIXTURES = [
     "saat": "23:00",
     "aciklama": "🇮🇹 23:00 Coppa Italia: Inter vs Genoa"
   },
-  // 2 Aralık 2026 (Çarşamba) - Ziraat Türkiye Kupası 4. Tur
+  {
+    "id": "nba-knicks-bulls-1",
+    "takimlar": "New York Knicks - Chicago Bulls",
+    "kisaAd": "Knicks - Bulls 🏀",
+    "brans": "nba",
+    "bransAdi": "NBA",
+    "ikon": "🏀",
+    "lig": "NBA Normal Sezon",
+    "tip": "nba",
+    "gun": 1,
+    "ay": 11,
+    "yil": 2026,
+    "saat": "03:30",
+    "aciklama": "🏀 03:30 NBA: New York Knicks vs Chicago Bulls (Madison Square Garden)"
+  },
+  {
+    "id": "nba-clippers-suns-1",
+    "takimlar": "LA Clippers - Phoenix Suns",
+    "kisaAd": "Clippers - Suns 🏀",
+    "brans": "nba",
+    "bransAdi": "NBA",
+    "ikon": "🏀",
+    "lig": "NBA Normal Sezon",
+    "tip": "nba",
+    "gun": 1,
+    "ay": 11,
+    "yil": 2026,
+    "saat": "06:00",
+    "aciklama": "🏀 06:00 NBA: LA Clippers vs Phoenix Suns (Intuit Dome)"
+  },
+  {
+    "id": "nba-jazz-warriors-1",
+    "takimlar": "Utah Jazz - Golden State Warriors",
+    "kisaAd": "Jazz - Warriors 🏀",
+    "brans": "nba",
+    "bransAdi": "NBA",
+    "ikon": "🏀",
+    "lig": "NBA Normal Sezon",
+    "tip": "nba",
+    "gun": 1,
+    "ay": 11,
+    "yil": 2026,
+    "saat": "06:00",
+    "aciklama": "🏀 06:00 NBA: Utah Jazz vs Golden State Warriors (Delta Center)"
+  },
   {
     "id": "tk-maras-erzurum-2",
     "takimlar": "K.Maraş İstiklal - Erzurumspor FK",
@@ -2735,7 +2807,51 @@ const GEMINI_AI_FIXTURES = [
     "saat": "20:30",
     "aciklama": "🏆 20:30 Ziraat Türkiye Kupası: Amed Sportif Faaliyetler vs Karşıyaka"
   },
-  // 3 Aralık 2026 (Perşembe) - Ziraat Türkiye Kupası & EuroLeague
+  {
+    "id": "vol-zaon-aras-2",
+    "takimlar": "ZAON - Aras Kargo",
+    "kisaAd": "ZAON - Aras Kargo 🏐",
+    "brans": "voleybol",
+    "bransAdi": "Voleybol",
+    "ikon": "🏐",
+    "lig": "CEV Challenge Kupası",
+    "tip": "voleybol",
+    "gun": 2,
+    "ay": 11,
+    "yil": 2026,
+    "saat": "19:00",
+    "aciklama": "🏐 19:00 CEV Challenge Kupası 16 lı Final: ZAON vs Aras Kargo (Atina Zirineio)"
+  },
+  {
+    "id": "nba-nuggets-76ers-2",
+    "takimlar": "Denver Nuggets - Philadelphia 76ers",
+    "kisaAd": "Nuggets - 76ers 🏀",
+    "brans": "nba",
+    "bransAdi": "NBA",
+    "ikon": "🏀",
+    "lig": "NBA Normal Sezon",
+    "tip": "nba",
+    "gun": 2,
+    "ay": 11,
+    "yil": 2026,
+    "saat": "03:00",
+    "aciklama": "🏀 03:00 NBA: Denver Nuggets vs Philadelphia 76ers (Ball Arena)"
+  },
+  {
+    "id": "nba-knicks-bucks-2",
+    "takimlar": "New York Knicks - Milwaukee Bucks",
+    "kisaAd": "Knicks - Bucks 🏀",
+    "brans": "nba",
+    "bransAdi": "NBA",
+    "ikon": "🏀",
+    "lig": "NBA Normal Sezon",
+    "tip": "nba",
+    "gun": 2,
+    "ay": 11,
+    "yil": 2026,
+    "saat": "03:30",
+    "aciklama": "🏀 03:30 NBA: New York Knicks vs Milwaukee Bucks (Madison Square Garden)"
+  },
   {
     "id": "tk-bitlis-kasimpasa-3",
     "takimlar": "Bitlis 1916 - Kasımpaşa",
@@ -2797,6 +2913,21 @@ const GEMINI_AI_FIXTURES = [
     "aciklama": "🏆 20:30 Ziraat Türkiye Kupası: Göztepe vs Erciyes 38"
   },
   {
+    "id": "vol-aras-zaon-3",
+    "takimlar": "Aras Kargo - ZAON",
+    "kisaAd": "Aras Kargo - ZAON 🏐",
+    "brans": "voleybol",
+    "bransAdi": "Voleybol",
+    "ikon": "🏐",
+    "lig": "CEV Challenge Kupası",
+    "tip": "voleybol",
+    "gun": 3,
+    "ay": 11,
+    "yil": 2026,
+    "saat": "19:00",
+    "aciklama": "🏐 19:00 CEV Challenge Kupası Rövanş: Aras Kargo vs ZAON"
+  },
+  {
     "id": "el-efes-valencia-3",
     "takimlar": "Anadolu Efes - Valencia Basket",
     "kisaAd": "Efes - Valencia 🏀",
@@ -2809,7 +2940,7 @@ const GEMINI_AI_FIXTURES = [
     "ay": 11,
     "yil": 2026,
     "saat": "20:30",
-    "aciklama": "🏀 20:30 EuroLeague: Anadolu Efes vs Valencia Basket (Basketbol Gelişim Merkezi)"
+    "aciklama": "🏀 20:30 EuroLeague 15. Hafta: Anadolu Efes vs Valencia Basket (Basketbol Gelişim Merkezi)"
   },
   {
     "id": "el-fb-kizilyildiz-3",
@@ -2824,9 +2955,8 @@ const GEMINI_AI_FIXTURES = [
     "ay": 11,
     "yil": 2026,
     "saat": "20:45",
-    "aciklama": "🏀 20:45 EuroLeague: Fenerbahçe Beko vs Crvena Zvezda (Ülker Arena)"
+    "aciklama": "🏀 20:45 EuroLeague 15. Hafta: Fenerbahçe Beko vs Crvena Zvezda (Ülker Arena)"
   },
-  // 4 Aralık 2026 (Cuma) - Trendyol Süper Lig 14. Hafta
   {
     "id": "sl-gs-rize-4",
     "takimlar": "Galatasaray - Çaykur Rizespor",
@@ -2842,7 +2972,36 @@ const GEMINI_AI_FIXTURES = [
     "saat": "20:00",
     "aciklama": "⚽ 20:00 Trendyol Süper Lig 14. Hafta: Galatasaray vs Çaykur Rizespor (RAMS Park)"
   },
-  // 5 Aralık 2026 (Cumartesi) - Trendyol Süper Lig 14. Hafta
+  {
+    "id": "f1-abudhabi-fp-4",
+    "takimlar": "Abu Dhabi GP - Antrenman Turları",
+    "kisaAd": "F1 Abu Dhabi FP 🏎️",
+    "brans": "f1",
+    "bransAdi": "Formula 1",
+    "ikon": "🏎️",
+    "lig": "Formula 1 2026 Sezonu",
+    "tip": "f1",
+    "gun": 4,
+    "ay": 11,
+    "yil": 2026,
+    "saat": "16:00",
+    "aciklama": "🏎️ 16:00 Formula 1: Abu Dhabi Grand Prix Serbest Antrenman Turları (Yas Marina)"
+  },
+  {
+    "id": "el-bjk-panathinaikos-4",
+    "takimlar": "Beşiktaş Fuzul - Panathinaikos",
+    "kisaAd": "Beşiktaş - Pana 🏀",
+    "brans": "eurolig",
+    "bransAdi": "EuroLig",
+    "ikon": "🏀",
+    "lig": "Turkish Airlines EuroLeague",
+    "tip": "eurolig",
+    "gun": 4,
+    "ay": 11,
+    "yil": 2026,
+    "saat": "20:00",
+    "aciklama": "🏀 20:00 EuroLeague 15. Hafta: Beşiktaş Fuzul vs Panathinaikos AKTOR (Basketbol Gelişim Merkezi)"
+  },
   {
     "id": "sl-konya-gaziantep-5",
     "takimlar": "Konyaspor - Gaziantep FK",
@@ -2888,7 +3047,21 @@ const GEMINI_AI_FIXTURES = [
     "saat": "19:00",
     "aciklama": "⚽ 19:00 Trendyol Süper Lig: RAMS Başakşehir vs Fenerbahçe (Fatih Terim Stadyumu)"
   },
-  // 6 Aralık 2026 (Pazar) - Trendyol Süper Lig 14. Hafta
+  {
+    "id": "f1-abudhabi-quali-5",
+    "takimlar": "Abu Dhabi GP - Sıralama Turları",
+    "kisaAd": "F1 Sıralama 🏎️",
+    "brans": "f1",
+    "bransAdi": "Formula 1",
+    "ikon": "🏎️",
+    "lig": "Formula 1 2026 Sezonu",
+    "tip": "f1",
+    "gun": 5,
+    "ay": 11,
+    "yil": 2026,
+    "saat": "17:00",
+    "aciklama": "🏎️ 17:00 Formula 1: Abu Dhabi GP Sıralama Turları (Pole Pozisyonu Mücadelesi)"
+  },
   {
     "id": "sl-gbirligi-eyup-6",
     "takimlar": "Gençlerbirliği - Eyüpspor",
@@ -2934,7 +3107,51 @@ const GEMINI_AI_FIXTURES = [
     "saat": "19:00",
     "aciklama": "⚽ 19:00 Trendyol Süper Lig: Trabzonspor vs Arca Çorum FK (Papara Park)"
   },
-  // 7 Aralık 2026 (Pazartesi) - Trendyol Süper Lig 14. Hafta
+  {
+    "id": "vol-gs-kuzeyboru-6",
+    "takimlar": "Galatasaray Daikin - Kuzeyboru",
+    "kisaAd": "GS Daikin - Kuzeyboru 🏐",
+    "brans": "voleybol",
+    "bransAdi": "Voleybol",
+    "ikon": "🏐",
+    "lig": "Vodafone Sultanlar Ligi",
+    "tip": "voleybol",
+    "gun": 6,
+    "ay": 11,
+    "yil": 2026,
+    "saat": "16:00",
+    "aciklama": "🏐 16:00 Vodafone Sultanlar Ligi 12. Hafta: Galatasaray Daikin vs Kuzeyboru (Burhan Felek)"
+  },
+  {
+    "id": "vol-ilbank-manisa-6",
+    "takimlar": "İlbank - Manisa BŞB",
+    "kisaAd": "İlbank - Manisa 🏐",
+    "brans": "voleybol",
+    "bransAdi": "Voleybol",
+    "ikon": "🏐",
+    "lig": "Vodafone Sultanlar Ligi",
+    "tip": "voleybol",
+    "gun": 6,
+    "ay": 11,
+    "yil": 2026,
+    "saat": "16:30",
+    "aciklama": "🏐 16:30 Vodafone Sultanlar Ligi 12. Hafta: İlbank vs Manisa BŞB (Ziraat Bankkart Salonu)"
+  },
+  {
+    "id": "f1-abudhabi-race-6",
+    "takimlar": "Abu Dhabi GP - Büyük Sezon Finali Yarışı",
+    "kisaAd": "F1 Abu Dhabi Finali 🏎️",
+    "brans": "f1",
+    "bransAdi": "Formula 1",
+    "ikon": "🏎️",
+    "lig": "Formula 1 2026 Sezonu",
+    "tip": "f1",
+    "gun": 6,
+    "ay": 11,
+    "yil": 2026,
+    "saat": "16:00",
+    "aciklama": "🏎️ 16:00 Formula 1: Abu Dhabi Grand Prix Büyük Sezon Finali (58 Tur - Yas Marina)"
+  },
   {
     "id": "sl-kasimpasa-goztepe-7",
     "takimlar": "Kasımpaşa - Göztepe",
@@ -2949,6 +3166,21 @@ const GEMINI_AI_FIXTURES = [
     "yil": 2026,
     "saat": "20:00",
     "aciklama": "⚽ 20:00 Trendyol Süper Lig: Kasımpaşa vs Göztepe (Recep Tayyip Erdoğan Stadyumu)"
+  },
+  {
+    "id": "vol-aras-bjk-7",
+    "takimlar": "Aras Kargo - Beşiktaş",
+    "kisaAd": "Aras Kargo - BJK 🏐",
+    "brans": "voleybol",
+    "bransAdi": "Voleybol",
+    "ikon": "🏐",
+    "lig": "Vodafone Sultanlar Ligi",
+    "tip": "voleybol",
+    "gun": 7,
+    "ay": 11,
+    "yil": 2026,
+    "saat": "17:00",
+    "aciklama": "🏐 17:00 Vodafone Sultanlar Ligi 12. Hafta: Aras Kargo vs Beşiktaş"
   }
 ];
 
