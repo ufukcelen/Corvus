@@ -4,7 +4,7 @@
  * Sürüm: v1.4.8
  */
 
-const APP_VERSION = "1.6.2";
+const APP_VERSION = "1.6.6";
 
 // Global State
 const NTFY_TOPIC_TAKVIM = "tellal_takvim_sync_u_y_8832";
@@ -12,6 +12,7 @@ const STORAGE_KEY_TAKVIM = "corvus_web_takvim";
 const STORAGE_KEY_USER = "corvus_web_user";
 const STORAGE_KEY_AUTH = "corvus_auth_session";
 const FIREBASE_DB_URL = "https://tellal-otomasyon-default-rtdb.europe-west1.firebasedatabase.app/tellal_db";
+const API_SPORTS_KEY = "5d0dbb327a68275b0f6518c1f0a072b5";
 
 // Kullanıcı Şehir Eşleştirmesi (Weatherstack & Open-Meteo Canlı Hava Durumu)
 const USER_CITY_MAP = {
@@ -1446,6 +1447,8 @@ function guncelleProgramListesi() {
   if (programlar.length > 0 && saatInput) {
     saatInput.value = programlar[0].saat || "20:00";
   }
+
+  onProgramSelectChange();
 }
 
 function onProgramSelectChange() {
@@ -1453,7 +1456,20 @@ function onProgramSelectChange() {
   const customGroup = document.getElementById("customProgramGroup");
   const customInput = document.getElementById("inputCustomProgram");
   const saatInput = document.getElementById("inputSaat");
+  const matchPickerGroup = document.getElementById("matchPickerGroup");
   if (!programSelect) return;
+
+  const val = programSelect.value || "";
+  const isCanliMac = val === "Canlı Maç Sohbetleri" || val.includes("Canlı Maç") || val.includes("Maç Sonu");
+
+  if (matchPickerGroup) {
+    if (isCanliMac) {
+      matchPickerGroup.style.display = "block";
+      updateModalMatches(false, false);
+    } else {
+      matchPickerGroup.style.display = "none";
+    }
+  }
 
   if (programSelect.value === "__CUSTOM__") {
     if (customGroup) customGroup.style.display = "block";
@@ -1461,10 +1477,202 @@ function onProgramSelectChange() {
   } else {
     if (customGroup) customGroup.style.display = "none";
     const secilenOpt = programSelect.options[programSelect.selectedIndex];
-    if (secilenOpt && secilenOpt.dataset.saat && saatInput) {
+    if (secilenOpt && secilenOpt.dataset.saat && saatInput && !isCanliMac) {
       saatInput.value = secilenOpt.dataset.saat;
     }
   }
+}
+
+// ---------------------------------------------------------------------
+// DİNAMİK API-SPORTS & FİKSTÜR MAÇ SEÇİCİ LOGİC (CANLI MAÇ SOHBETLERİ)
+// ---------------------------------------------------------------------
+
+function getSelectedDateInfo(gunVal) {
+  const now = new Date();
+  let dayNum = now.getDate();
+  let ayIdx = now.getMonth();
+  let year = now.getFullYear();
+
+  if (gunVal && typeof gunVal === "string") {
+    // Örn: "30 Kasım (Pazartesi)" veya "Bugün — 30 Kasım (Pazartesi)"
+    const temiz = gunVal.replace("Bugün — ", "").replace("Yarın — ", "").trim();
+    const parts = temiz.split(" ");
+    const parsedDay = parseInt(parts[0]);
+    if (!isNaN(parsedDay)) {
+      dayNum = parsedDay;
+      if (parts.length > 1) {
+        const mIdx = AY_ISIMLERI.indexOf(parts[1]);
+        if (mIdx !== -1) {
+          ayIdx = mIdx;
+          if (ayIdx < now.getMonth() && now.getMonth() >= 10) {
+            year = now.getFullYear() + 1;
+          }
+        }
+      }
+    }
+  }
+
+  const dateStr = `${year}-${String(ayIdx + 1).padStart(2, '0')}-${String(dayNum).padStart(2, '0')}`;
+  return { dayNum, ayIdx, year, dateStr };
+}
+
+async function fetchMatchesFromApiSports(dateStr) {
+  try {
+    const url = `https://v3.football.api-sports.io/fixtures?date=${dateStr}&timezone=Europe/Istanbul`;
+    const res = await fetch(url, {
+      headers: {
+        "x-apisports-key": API_SPORTS_KEY
+      }
+    });
+    if (!res.ok) throw new Error(`API HTTP ${res.status}`);
+    const data = await res.json();
+    const fixtures = data.response || [];
+
+    const oncelikliLigler = [203, 2, 3, 848, 5, 552, 204, 39, 140, 78, 135];
+    const filtered = fixtures.filter(f => {
+      const lId = f.league && f.league.id;
+      const lCountry = f.league && f.league.country;
+      return oncelikliLigler.includes(lId) || lCountry === "Turkey";
+    });
+
+    if (filtered.length === 0 && fixtures.length > 0) {
+      return fixtures.slice(0, 15).map(mapApiFixture);
+    }
+    return filtered.map(mapApiFixture);
+  } catch (err) {
+    console.warn("API-Sports fetch uyarısı (fallback kullanılıyor):", err);
+    return null;
+  }
+}
+
+function mapApiFixture(f) {
+  let macSaati = "20:00";
+  try {
+    const dateObj = new Date(f.fixture.date);
+    const h = String(dateObj.getHours()).padStart(2, "0");
+    const m = String(dateObj.getMinutes()).padStart(2, "0");
+    macSaati = `${h}:${m}`;
+  } catch (e) {}
+
+  return {
+    id: `api-${f.fixture.id}`,
+    takimlar: `${f.teams.home.name} - ${f.teams.away.name}`,
+    saat: macSaati,
+    lig: f.league.name || "Futbol Karşılaşması",
+    ikon: "⚽",
+    brans: "futbol"
+  };
+}
+
+async function updateModalMatches(isEdit = false, forceApi = false) {
+  const prefix = isEdit ? "edit" : "";
+  const gunSelect = document.getElementById(prefix ? "editInputGun" : "inputGun");
+  const listContainer = document.getElementById(prefix ? "editMatchPickerList" : "matchPickerList");
+  const statusEl = document.getElementById(prefix ? "editMatchPickerStatus" : "matchPickerStatus");
+  if (!listContainer || !statusEl) return;
+
+  const gunVal = gunSelect ? gunSelect.value : "";
+  const dateInfo = getSelectedDateInfo(gunVal);
+
+  statusEl.innerHTML = `<span>⏳ ${dateInfo.dayNum} ${AY_ISIMLERI[dateInfo.ayIdx]} maçları taranıyor...</span>`;
+  listContainer.innerHTML = `<div style="padding: 10px; text-align: center; color: var(--text-muted); font-size: 0.78rem;">Karşılaşmalar yükleniyor...</div>`;
+
+  let matches = [];
+
+  // 1. Doğrudan API-Sports üzerinden güncel maçları almayı dene
+  try {
+    const apiMatches = await fetchMatchesFromApiSports(dateInfo.dateStr);
+    if (apiMatches && apiMatches.length > 0) {
+      matches = apiMatches;
+      statusEl.innerHTML = `<span style="color: var(--accent-gold);">✓ API-Sports üzerinden ${matches.length} karşılaşma çekildi (${dateInfo.dateStr})</span>`;
+    }
+  } catch (e) {
+    console.warn("API Sports sorgu hatası:", e);
+  }
+
+  // 2. Eğer API maç döndürmediyse veya kota/ağ kısıtı varsa, doğrulanmış takvim fikstüründen filtrele
+  if (matches.length === 0) {
+    const verified = (state.geminiMatches || []).filter(m => {
+      const isFutbol = !m.brans || m.brans === "futbol" || m.tip === "futbol" || m.tip === "milli";
+      return isFutbol && m.gun === dateInfo.dayNum && m.ay === dateInfo.ayIdx && m.yil === dateInfo.year;
+    });
+
+    if (verified.length > 0) {
+      matches = verified.map(m => ({
+        id: m.id,
+        takimlar: m.takimlar,
+        saat: m.saat,
+        lig: m.lig || "Süper Lig",
+        ikon: m.ikon || "⚽"
+      }));
+      statusEl.innerHTML = `<span style="color: var(--accent-gold);">✓ Doğrulanmış maç fikstüründen ${matches.length} karşılaşma bulundu (${dateInfo.dayNum} ${AY_ISIMLERI[dateInfo.ayIdx]})</span>`;
+    }
+  }
+
+  // 3. UI Listesini Render Et
+  if (matches.length === 0) {
+    statusEl.innerHTML = `<span style="color: var(--accent-orange);">Bu tarihte (${dateInfo.dayNum} ${AY_ISIMLERI[dateInfo.ayIdx]}) kayıtlı maç bulunamadı.</span>`;
+    listContainer.innerHTML = `
+      <div style="padding: 12px 8px; text-align: center; color: var(--text-muted); font-size: 0.78rem;">
+        Seçilen tarihte popüler lig karşılaşması yok. Yayın bilgilerini manuel girebilir veya "🔄 API'den Çek" butonunu deneyebilirsiniz.
+      </div>
+    `;
+    return;
+  }
+
+  let html = "";
+  matches.forEach(m => {
+    const escTakim = escapeHtml(m.takimlar);
+    const escLig = escapeHtml(m.lig);
+    const mJson = JSON.stringify(m).replace(/"/g, '&quot;');
+    html += `
+      <div class="match-picker-item" id="${prefix}match-item-${m.id}" onclick="selectMatchForModal(${mJson}, ${isEdit})">
+        <div class="match-picker-item-left">
+          <span class="match-picker-item-time">${m.saat}</span>
+          <div class="match-picker-item-info">
+            <span class="match-picker-item-teams">${m.ikon || '⚽'} ${escTakim}</span>
+            <span class="match-picker-item-league">${escLig}</span>
+          </div>
+        </div>
+        <div class="match-picker-item-badge">
+          <span>Seç</span>
+          <span>➔</span>
+        </div>
+      </div>
+    `;
+  });
+  listContainer.innerHTML = html;
+}
+
+function selectMatchForModal(match, isEdit = false) {
+  const prefix = isEdit ? "edit" : "";
+  const saatInput = document.getElementById(prefix ? "editInputSaat" : "inputSaat");
+  const bilgiInput = document.getElementById(prefix ? "editInputBilgi" : "inputBilgi");
+
+  if (bilgiInput) {
+    bilgiInput.value = match.takimlar;
+  }
+  if (saatInput) {
+    saatInput.value = hesapla15DkOnce(match.saat);
+  }
+
+  // Seçilen öğeyi görsel olarak vurgula
+  const listContainer = document.getElementById(prefix ? "editMatchPickerList" : "matchPickerList");
+  if (listContainer) {
+    listContainer.querySelectorAll(".match-picker-item").forEach(el => el.classList.remove("selected"));
+    const selectedEl = document.getElementById(`${prefix}match-item-${match.id}`);
+    if (selectedEl) selectedEl.classList.add("selected");
+  }
+
+  showToast(`⚽ ${match.takimlar} seçildi. Yayın saati ${hesapla15DkOnce(match.saat)} (maçtan 15 dk önce) olarak ayarlandı.`, "success");
+}
+
+function refreshAddModalMatches(forceApi = false) {
+  updateModalMatches(false, forceApi);
+}
+
+function refreshEditModalMatches(forceApi = false) {
+  updateModalMatches(true, forceApi);
 }
 
 function populateGunOptionsHelper(selectElem) {
@@ -1501,8 +1709,24 @@ function populateGunOptionsHelper(selectElem) {
 function setupGunOptions() {
   const gunSelect = document.getElementById("inputGun");
   const editGunSelect = document.getElementById("editInputGun");
-  if (gunSelect) populateGunOptionsHelper(gunSelect);
-  if (editGunSelect) populateGunOptionsHelper(editGunSelect);
+  if (gunSelect) {
+    populateGunOptionsHelper(gunSelect);
+    gunSelect.addEventListener("change", () => {
+      const matchPickerGroup = document.getElementById("matchPickerGroup");
+      if (matchPickerGroup && matchPickerGroup.style.display !== "none") {
+        updateModalMatches(false, false);
+      }
+    });
+  }
+  if (editGunSelect) {
+    populateGunOptionsHelper(editGunSelect);
+    editGunSelect.addEventListener("change", () => {
+      const editMatchPickerGroup = document.getElementById("editMatchPickerGroup");
+      if (editMatchPickerGroup && editMatchPickerGroup.style.display !== "none") {
+        updateModalMatches(true, false);
+      }
+    });
+  }
 }
 
 function openAddModal(resetProgram = true) {
@@ -1515,6 +1739,8 @@ function openAddModal(resetProgram = true) {
     modal.classList.add("open");
     if (resetProgram) {
       guncelleProgramListesi();
+    } else {
+      onProgramSelectChange();
     }
     const pSelect = document.getElementById("inputProgramSelect");
     if (pSelect) pSelect.focus();
@@ -1633,6 +1859,8 @@ function guncelleEditProgramListesi(targetProgramName = null) {
       saatInput.value = programlar[0].saat || "20:00";
     }
   }
+
+  onEditProgramSelectChange();
 }
 
 function onEditProgramSelectChange() {
@@ -1640,7 +1868,20 @@ function onEditProgramSelectChange() {
   const customGroup = document.getElementById("editCustomProgramGroup");
   const customInput = document.getElementById("editInputCustomProgram");
   const saatInput = document.getElementById("editInputSaat");
+  const matchPickerGroup = document.getElementById("editMatchPickerGroup");
   if (!programSelect) return;
+
+  const val = programSelect.value || "";
+  const isCanliMac = val === "Canlı Maç Sohbetleri" || val.includes("Canlı Maç") || val.includes("Maç Sonu");
+
+  if (matchPickerGroup) {
+    if (isCanliMac) {
+      matchPickerGroup.style.display = "block";
+      updateModalMatches(true, false);
+    } else {
+      matchPickerGroup.style.display = "none";
+    }
+  }
 
   if (programSelect.value === "__CUSTOM__") {
     if (customGroup) customGroup.style.display = "block";
@@ -1648,7 +1889,7 @@ function onEditProgramSelectChange() {
   } else {
     if (customGroup) customGroup.style.display = "none";
     const secilenOpt = programSelect.options[programSelect.selectedIndex];
-    if (secilenOpt && secilenOpt.dataset.saat && saatInput) {
+    if (secilenOpt && secilenOpt.dataset.saat && saatInput && !isCanliMac) {
       saatInput.value = secilenOpt.dataset.saat;
     }
   }

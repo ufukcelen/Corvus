@@ -362,6 +362,25 @@
             <input type="text" id="inputCustomProgram" placeholder="Örn: Özel Derbi Canlı Yayını">
           </div>
 
+          <!-- Canlı Maç Seçildiğinde Dinamik API Maç Seçici -->
+          <div class="form-group" id="matchPickerGroup" style="display: none;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+              <label style="margin: 0; font-weight: 600; display: flex; align-items: center; gap: 6px; color: var(--accent-gold);">
+                <span>⚽</span>
+                <span>Günün Maçları (API-Sports & Fikstür)</span>
+              </label>
+              <button type="button" class="btn btn-secondary btn-sm" id="btnRefreshApiMatches" onclick="refreshAddModalMatches(true)" style="padding: 3px 8px; font-size: 0.72rem;">
+                <span>🔄 API'den Çek</span>
+              </button>
+            </div>
+            <div id="matchPickerStatus" style="font-size: 0.75rem; color: var(--text-muted); margin-bottom: 6px;">
+              Günün karşılaşmaları aranıyor...
+            </div>
+            <div id="matchPickerList" class="match-picker-list">
+              <!-- JS ile yüklenecek -->
+            </div>
+          </div>
+
           <div class="form-row">
             <div class="form-group">
               <label for="inputSaat">Yayın Saati</label>
@@ -428,6 +447,25 @@
           <div class="form-group" id="editCustomProgramGroup" style="display: none;">
             <label for="editInputCustomProgram">Özel Yayın Adı</label>
             <input type="text" id="editInputCustomProgram" placeholder="Örn: Özel Canlı Maç Sohbeti">
+          </div>
+
+          <!-- Canlı Maç Seçildiğinde Dinamik API Maç Seçici (Düzenleme) -->
+          <div class="form-group" id="editMatchPickerGroup" style="display: none;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+              <label style="margin: 0; font-weight: 600; display: flex; align-items: center; gap: 6px; color: var(--accent-gold);">
+                <span>⚽</span>
+                <span>Günün Maçları (API-Sports & Fikstür)</span>
+              </label>
+              <button type="button" class="btn btn-secondary btn-sm" id="btnEditRefreshApiMatches" onclick="refreshEditModalMatches(true)" style="padding: 3px 8px; font-size: 0.72rem;">
+                <span>🔄 API'den Çek</span>
+              </button>
+            </div>
+            <div id="editMatchPickerStatus" style="font-size: 0.75rem; color: var(--text-muted); margin-bottom: 6px;">
+              Günün karşılaşmaları aranıyor...
+            </div>
+            <div id="editMatchPickerList" class="match-picker-list">
+              <!-- JS ile yüklenecek -->
+            </div>
           </div>
 
           <div class="form-row">
