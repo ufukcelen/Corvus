@@ -4,7 +4,7 @@
  * Sürüm: v1.4.8
  */
 
-const APP_VERSION = "1.6.7";
+const APP_VERSION = "1.6.8";
 
 // Global State
 const NTFY_TOPIC_TAKVIM = "tellal_takvim_sync_u_y_8832";
@@ -138,6 +138,8 @@ let state = {
   lastSyncTime: 0,
   calendarYear: new Date().getFullYear(),
   calendarMonth: new Date().getMonth(),
+  calendarViewMode: "rolling", // "rolling" (Kayan 5 Hafta - Varsayılan) veya "monthly"
+  rollingWeekOffset: 0,
   selectedSports: ["futbol", "voleybol", "nba", "eurolig", "tenis", "f1"]
 };
 
@@ -311,6 +313,12 @@ async function initCalendarData() {
     }
   }
   updateMatchesFilterUI();
+
+  const savedMode = localStorage.getItem("corvus_cal_view_mode");
+  if (savedMode === "monthly" || savedMode === "rolling") {
+    state.calendarViewMode = savedMode;
+  }
+  updateCalendarViewButtons();
 
   renderCalendar();
   updateStats();
@@ -1998,10 +2006,14 @@ function initMonthCalendar() {
 
   if (prevBtn) {
     prevBtn.addEventListener("click", () => {
-      state.calendarMonth--;
-      if (state.calendarMonth < 0) {
-        state.calendarMonth = 11;
-        state.calendarYear--;
+      if (state.calendarViewMode === "rolling") {
+        state.rollingWeekOffset -= 4;
+      } else {
+        state.calendarMonth--;
+        if (state.calendarMonth < 0) {
+          state.calendarMonth = 11;
+          state.calendarYear--;
+        }
       }
       renderMonthCalendar();
     });
@@ -2009,10 +2021,14 @@ function initMonthCalendar() {
 
   if (nextBtn) {
     nextBtn.addEventListener("click", () => {
-      state.calendarMonth++;
-      if (state.calendarMonth > 11) {
-        state.calendarMonth = 0;
-        state.calendarYear++;
+      if (state.calendarViewMode === "rolling") {
+        state.rollingWeekOffset += 4;
+      } else {
+        state.calendarMonth++;
+        if (state.calendarMonth > 11) {
+          state.calendarMonth = 0;
+          state.calendarYear++;
+        }
       }
       renderMonthCalendar();
     });
@@ -2023,10 +2039,33 @@ function initMonthCalendar() {
       const now = new Date();
       state.calendarYear = now.getFullYear();
       state.calendarMonth = now.getMonth();
+      state.rollingWeekOffset = 0;
       renderMonthCalendar();
     });
   }
 
+  renderMonthCalendar();
+}
+
+function updateCalendarViewButtons() {
+  const btnRolling = document.getElementById("btnViewRolling");
+  const btnMonthly = document.getElementById("btnViewMonthly");
+  if (btnRolling && btnMonthly) {
+    if (state.calendarViewMode === "rolling") {
+      btnRolling.classList.add("active");
+      btnMonthly.classList.remove("active");
+    } else {
+      btnMonthly.classList.add("active");
+      btnRolling.classList.remove("active");
+    }
+  }
+}
+
+function setCalendarViewMode(mode) {
+  state.calendarViewMode = mode;
+  state.rollingWeekOffset = 0;
+  localStorage.setItem("corvus_cal_view_mode", mode);
+  updateCalendarViewButtons();
   renderMonthCalendar();
 }
 
@@ -2035,10 +2074,138 @@ function renderMonthCalendar() {
   const title = document.getElementById("calendarCurrentMonthTitle");
   if (!grid || !title) return;
 
-  // Başlık: "Ekim 2026" (Ekran görüntüsündeki gibi temiz metin)
-  title.textContent = `${AY_ISIMLERI[state.calendarMonth]} ${state.calendarYear}`;
+  updateCalendarViewButtons();
 
   const now = new Date();
+  const parsedItems = state.yayinlar.map((s, i) => parseYayinSatiri(s, i));
+
+  // 1. Kayan 5 Hafta Görünümü (Varsayılan - Option 2: Bugün 1. satırda, geçmiş boşluk yok)
+  if (state.calendarViewMode === "rolling") {
+    renderRollingCalendar(grid, title, now, parsedItems);
+    return;
+  }
+
+  // 2. Geleneksel Sabit Ay Görünümü
+  renderFixedMonthCalendar(grid, title, now, parsedItems);
+}
+
+// =====================================================================
+// KAYAN 5 HAFTA GÖRÜNÜMÜ (ROLLING CALENDAR - BUGÜNÜN HAFTASI 1. SIRADA)
+// =====================================================================
+function renderRollingCalendar(grid, title, now, parsedItems) {
+  const dayOfWeek = (now.getDay() + 6) % 7; // 0 = Pazartesi, 6 = Pazar
+  const baseMonday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - dayOfWeek);
+
+  // Offset hafta kaydırma (her < veya > 4 hafta kaydırır)
+  const startMonday = new Date(baseMonday.getFullYear(), baseMonday.getMonth(), baseMonday.getDate() + (state.rollingWeekOffset * 7));
+  const endDay = new Date(startMonday.getFullYear(), startMonday.getMonth(), startMonday.getDate() + 34); // 5 hafta (35 gün)
+
+  // Başlık belirleme (Örn: "Kasım – Aralık 2026")
+  const m1 = startMonday.getMonth();
+  const y1 = startMonday.getFullYear();
+  const m2 = endDay.getMonth();
+  const y2 = endDay.getFullYear();
+
+  if (m1 === m2) {
+    title.textContent = `${AY_ISIMLERI[m1]} ${y1}`;
+  } else if (y1 === y2) {
+    title.textContent = `${AY_ISIMLERI[m1]} – ${AY_ISIMLERI[m2]} ${y1}`;
+  } else {
+    title.textContent = `${AY_ISIMLERI[m1]} ${y1} – ${AY_ISIMLERI[m2]} ${y2}`;
+  }
+
+  let html = "";
+  for (let i = 0; i < 35; i++) {
+    const cellDate = new Date(startMonday.getFullYear(), startMonday.getMonth(), startMonday.getDate() + i);
+    const d = cellDate.getDate();
+    const m = cellDate.getMonth();
+    const y = cellDate.getFullYear();
+    const dow = (cellDate.getDay() + 6) % 7;
+    const dayName = GUN_ADLARI[dow];
+    const isToday = (y === now.getFullYear() && m === now.getMonth() && d === now.getDate());
+
+    // Sağ üst gün etiketi: bugün ise altın yuvarlak, ayın 1'i ise ay adı, değilse sayı
+    let dayTopHtml = "";
+    if (isToday) {
+      dayTopHtml = `<span class="cal-today-circle">${d}</span>`;
+    } else if (d === 1 || i === 0) {
+      dayTopHtml = `<span class="cal-day-number first-day-text">${d} ${AY_KISALTMALARI[m]}</span>`;
+    } else {
+      dayTopHtml = `<span class="cal-day-number">${d}</span>`;
+    }
+
+    // A) Bu güne ait gerçek YouTube yayınları
+    const matchingBroadcasts = parsedItems.filter(item => {
+      if (item.bilgi.includes("Gemini AI") || item.yayinAdi.includes("Gemini AI")) return false;
+      return broadcastMatchesDay(item, d, m, y, dayName, isToday, now.getDate());
+    });
+
+    // B) Bu güne ait teyitli karşılaşmalar
+    const matchingMatches = (state.geminiMatches || []).filter(match => {
+      const brans = match.brans || (match.tip === "milli" ? "futbol" : (match.tip || "futbol"));
+      const isSelected = (state.selectedSports || []).includes(brans);
+      return isSelected && match.gun === d && match.ay === m && match.yil === y;
+    });
+
+    let eventsHtml = "";
+
+    // 1. Gerçek yayın pilleri
+    if (matchingBroadcasts.length > 0) {
+      eventsHtml += matchingBroadcasts.map(b => {
+        const chClass = b.kanal === "Uykusuz Tosba" ? "tosba" : "mocas";
+        let statusClass = "";
+        if (b.isDone) statusClass = "done";
+        else if (b.isCanceled) statusClass = "canceled";
+
+        return `
+          <div class="cal-event-pill ${chClass} ${statusClass}" 
+               title="${escapeHtml(b.saat)} - ${escapeHtml(b.yayinAdi)} (${escapeHtml(b.kanal)})"
+               onclick="event.stopPropagation(); openBroadcastModal(${b.index})">
+            <span class="pill-time">${escapeHtml(b.saat)}</span>
+            <span class="pill-title">${escapeHtml(b.yayinAdi)}</span>
+          </div>
+        `;
+      }).join("");
+    }
+
+    // 2. Karşılaşma pilleri
+    if (matchingMatches.length > 0) {
+      eventsHtml += matchingMatches.map(match => {
+        const brans = match.brans || (match.tip === "milli" ? "futbol" : (match.tip || "futbol"));
+        const icon = match.ikon || "⚽";
+
+        return `
+          <div class="cal-event-pill gemini-match ${brans}" 
+               title="${escapeHtml(match.aciklama)} (Detaylar ve İşlemler)"
+               onclick="event.stopPropagation(); openGeminiMatchModal('${escapeHtml(match.id)}')">
+            <span class="pill-time">${icon} ${escapeHtml(match.saat)}</span>
+            <span class="pill-title">${escapeHtml(match.kisaAd || match.takimlar)}</span>
+          </div>
+        `;
+      }).join("");
+    }
+
+    html += `
+      <div class="cal-day-cell" data-day="${d}" data-month="${m}" data-year="${y}" onclick="selectCalendarDay(${d}, '${dayName}', ${m}, ${y})">
+        <div class="cal-day-top">
+          ${dayTopHtml}
+        </div>
+        <div class="cal-cell-events">
+          ${eventsHtml}
+        </div>
+      </div>
+    `;
+  }
+
+  grid.innerHTML = html;
+}
+
+// =====================================================================
+// SABİT TEK AY GÖRÜNÜMÜ (GELENEKSEL TAKVİM)
+// =====================================================================
+function renderFixedMonthCalendar(grid, title, now, parsedItems) {
+  title.textContent = `${AY_ISIMLERI[state.calendarMonth]} ${state.calendarYear}`;
+
   const isThisMonth = (now.getFullYear() === state.calendarYear && now.getMonth() === state.calendarMonth);
   const todayDate = now.getDate();
 
@@ -2050,8 +2217,6 @@ function renderMonthCalendar() {
   const prevMonthYear = state.calendarMonth === 0 ? state.calendarYear - 1 : state.calendarYear;
   const nextMonthIdx = (state.calendarMonth + 1) % 12;
   const nextMonthYear = state.calendarMonth === 11 ? state.calendarYear + 1 : state.calendarYear;
-
-  const parsedItems = state.yayinlar.map((s, i) => parseYayinSatiri(s, i));
 
   let html = "";
 
@@ -2067,7 +2232,7 @@ function renderMonthCalendar() {
     if (prevMatches.length > 0) {
       prevEventsHtml = prevMatches.map(m => {
         const brans = m.brans || (m.tip === "milli" ? "futbol" : (m.tip || "futbol"));
-        const icon = m.ikon || (brans === "voleybol" ? "🏐" : brans === "nba" ? "🏀" : brans === "eurolig" ? "🏆" : brans === "tenis" ? "🎾" : brans === "f1" ? "🏎️" : "⚽");
+        const icon = m.ikon || "⚽";
         return `
           <div class="cal-event-pill gemini-match ${brans}" 
                title="${escapeHtml(m.aciklama)} (Detaylar ve İşlemler)"
@@ -2096,7 +2261,6 @@ function renderMonthCalendar() {
     const dayOfWeek = (dayDate.getDay() + 6) % 7;
     const dayName = GUN_ADLARI[dayOfWeek];
 
-    // Günün sağ üst köşesindeki etiket: 1. günse "1 Eki", bugünse kırmızı yuvarlak, değilse sadece sayı
     let dayTopHtml = "";
     if (isToday) {
       dayTopHtml = `<span class="cal-today-circle">${d}</span>`;
@@ -2106,13 +2270,11 @@ function renderMonthCalendar() {
       dayTopHtml = `<span class="cal-day-number">${d}</span>`;
     }
 
-    // A) Bu güne denk gelen GERÇEK YouTube yayınları (Yayın Takvimi öğeleri)
     const matchingBroadcasts = parsedItems.filter(item => {
       if (item.bilgi.includes("Gemini AI") || item.yayinAdi.includes("Gemini AI")) return false;
       return broadcastMatchesDay(item, d, state.calendarMonth, state.calendarYear, dayName, isToday, todayDate);
     });
 
-    // B) Bu güne denk gelen GEMINI AI karşılaşmaları (Kullanıcının seçtiği branş filtrelerine göre)
     const matchingMatches = (state.geminiMatches || []).filter(m => {
       const brans = m.brans || (m.tip === "milli" ? "futbol" : (m.tip || "futbol"));
       const isSelected = (state.selectedSports || []).includes(brans);
@@ -2121,7 +2283,6 @@ function renderMonthCalendar() {
 
     let eventsHtml = "";
 
-    // 1. Gerçek yayın pilleri
     if (matchingBroadcasts.length > 0) {
       eventsHtml += matchingBroadcasts.map(b => {
         const chClass = b.kanal === "Uykusuz Tosba" ? "tosba" : "mocas";
@@ -2131,7 +2292,7 @@ function renderMonthCalendar() {
 
         return `
           <div class="cal-event-pill ${chClass} ${statusClass}" 
-               title="${escapeHtml(b.saat)} - ${escapeHtml(b.yayinAdi)} (${escapeHtml(b.kanal)}) (Detay ve İşlemler)"
+               title="${escapeHtml(b.saat)} - ${escapeHtml(b.yayinAdi)} (${escapeHtml(b.kanal)})"
                onclick="event.stopPropagation(); openBroadcastModal(${b.index})">
             <span class="pill-time">${escapeHtml(b.saat)}</span>
             <span class="pill-title">${escapeHtml(b.yayinAdi)}</span>
@@ -2140,11 +2301,10 @@ function renderMonthCalendar() {
       }).join("");
     }
 
-    // 2. Gemini AI karşılaşma pilleri (Futbol, Voleybol, NBA, EuroLig, Tenis, F1)
     if (matchingMatches.length > 0) {
       eventsHtml += matchingMatches.map(m => {
         const brans = m.brans || (m.tip === "milli" ? "futbol" : (m.tip || "futbol"));
-        const icon = m.ikon || (brans === "voleybol" ? "🏐" : brans === "nba" ? "🏀" : brans === "eurolig" ? "🏆" : brans === "tenis" ? "🎾" : brans === "f1" ? "🏎️" : "⚽");
+        const icon = m.ikon || "⚽";
 
         return `
           <div class="cal-event-pill gemini-match ${brans}" 
@@ -2158,7 +2318,7 @@ function renderMonthCalendar() {
     }
 
     html += `
-      <div class="cal-day-cell" data-day="${d}" onclick="selectCalendarDay(${d}, '${dayName}')">
+      <div class="cal-day-cell" data-day="${d}" onclick="selectCalendarDay(${d}, '${dayName}', ${state.calendarMonth}, ${state.calendarYear})">
         <div class="cal-day-top">
           ${dayTopHtml}
         </div>
@@ -2189,7 +2349,7 @@ function renderMonthCalendar() {
     if (nextMatches.length > 0) {
       nextEventsHtml = nextMatches.map(m => {
         const brans = m.brans || (m.tip === "milli" ? "futbol" : (m.tip || "futbol"));
-        const icon = m.ikon || (brans === "voleybol" ? "🏐" : brans === "nba" ? "🏀" : brans === "eurolig" ? "🏆" : brans === "tenis" ? "🎾" : brans === "f1" ? "🏎️" : "⚽");
+        const icon = m.ikon || "⚽";
         return `
           <div class="cal-event-pill gemini-match ${brans}" 
                title="${escapeHtml(m.aciklama)} (Detaylar ve İşlemler)"
@@ -2214,13 +2374,14 @@ function renderMonthCalendar() {
   grid.innerHTML = html;
 }
 
-function selectCalendarDay(day, dayName) {
+function selectCalendarDay(day, dayName, monthIdx, yearNum) {
   if (state.userRole === "yonetici") {
     showToast("Yayın ekleme yetkisi yalnızca Admin rolündedir.", "info");
     return;
   }
   const gunSelect = document.getElementById("inputGun");
-  const monthName = AY_ISIMLERI[state.calendarMonth];
+  const mIdx = monthIdx !== undefined ? monthIdx : state.calendarMonth;
+  const monthName = AY_ISIMLERI[mIdx];
   const targetVal = `${day} ${monthName} (${dayName})`;
 
   if (gunSelect) {

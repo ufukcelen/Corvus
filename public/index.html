@@ -250,10 +250,16 @@
             </div>
           </div>
 
+          <!-- Kayan / Sabit Görünüm Seçici -->
+          <div class="cal-view-toggle-group">
+            <button class="cal-view-btn active" id="btnViewRolling" type="button" onclick="setCalendarViewMode('rolling')" title="İçinde bulunulan haftayı en üste alarak 5 haftalık dönemi gösterir">🗓️ Kayan 5 Hafta</button>
+            <button class="cal-view-btn" id="btnViewMonthly" type="button" onclick="setCalendarViewMode('monthly')" title="Sabit tek ay takvimi">📅 Sabit Ay</button>
+          </div>
+
           <div class="cal-nav-group">
-            <button class="cal-nav-arrow-btn" id="prevMonthBtn" title="Önceki Ay" aria-label="Önceki Ay">&lt;</button>
+            <button class="cal-nav-arrow-btn" id="prevMonthBtn" title="Önceki" aria-label="Önceki">&lt;</button>
             <button class="cal-nav-today-btn" id="todayMonthBtn" title="Bugüne Dön">Bugün</button>
-            <button class="cal-nav-arrow-btn" id="nextMonthBtn" title="Sonraki Ay" aria-label="Sonraki Ay">&gt;</button>
+            <button class="cal-nav-arrow-btn" id="nextMonthBtn" title="Sonraki" aria-label="Sonraki">&gt;</button>
           </div>
         </div>
       </div>

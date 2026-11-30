@@ -1215,6 +1215,40 @@ body {
   letter-spacing: -0.01em;
 }
 
+.cal-view-toggle-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  background: #16241f;
+  padding: 3px;
+  border-radius: 8px;
+  border: 1px solid rgba(200, 168, 112, 0.2);
+}
+
+.cal-view-btn {
+  background: transparent;
+  border: none;
+  color: var(--text-muted);
+  font-size: 0.74rem;
+  font-weight: 600;
+  padding: 5px 10px;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  white-space: nowrap;
+}
+
+.cal-view-btn:hover {
+  color: var(--text-main);
+  background: rgba(200, 168, 112, 0.12);
+}
+
+.cal-view-btn.active {
+  background: rgba(200, 168, 112, 0.24);
+  color: #dfb76c;
+  box-shadow: 0 0 8px rgba(200, 168, 112, 0.2);
+}
+
 .cal-nav-group {
   display: inline-flex;
   align-items: center;
